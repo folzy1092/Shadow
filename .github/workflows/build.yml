@@ -240,6 +240,7 @@ jobs:
       # secret (fine-grained token, Contents: read and write on tgfork only);
       # without it the step is skipped.
       - name: Mirror release to tgfork
+        id: mirror
         if: ${{ github.ref == 'refs/heads/master' && steps.build.outcome == 'success' }}
         continue-on-error: true
         env:
@@ -262,6 +263,18 @@ jobs:
             --title "Shadow ${APP_VERSION}-${FORK_VERSION} (${BUILD_NUMBER})" \
             --notes "$NOTES" \
             "--latest=${LATEST}"
+
+      # Like Sonar's CI: a green build is announced to the BETA channel by itself,
+      # with notes from the «НОВОЕ:» / «ИСПРАВЛЕНО:» lines of the pushed commits
+      # (no such line = internal build, not announced; «[no announce]» turns it
+      # off for a push). Stable stays manual. build-system/ci/shadow_auto_announce.py
+      - name: Announce to beta
+        if: ${{ github.ref == 'refs/heads/master' && github.event_name == 'push' && steps.build.outcome == 'success' && steps.mirror.outcome == 'success' }}
+        continue-on-error: true
+        env:
+          TGFORK_RELEASE_TOKEN: ${{ secrets.TGFORK_RELEASE_TOKEN }}
+          COMMITS_JSON: ${{ toJSON(github.event.commits) }}
+        run: python3 build-system/ci/shadow_auto_announce.py
 
       - name: Upload debugging symbols
         uses: actions/upload-artifact@v4

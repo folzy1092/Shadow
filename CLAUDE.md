@@ -33,7 +33,11 @@ are read; "Subsystem guides" below lists them. **Put a new subsystem's notes the
 > with user-visible changes gets patch notes and is announced
 > (`tools/shadow-announce.py`) as soon as CI is green — do not wait to be asked.
 > Only purely internal builds (CI, tests, docs) are skipped.
-> Procedure: SHADOW_AGENT_MAP §5d «Когда объявлять».
+> Procedure: SHADOW_AGENT_MAP §5d «Когда объявлять». **Beta is announced by CI
+> itself** (since 2026-12-01, like Sonar): put the `НОВОЕ: … | раздел` /
+> `ИСПРАВЛЕНО: …` lines in the body of the commit you push, and the green build
+> goes to beta with them (`build-system/ci/shadow_auto_announce.py`). Stable stays
+> manual, after Folzy checks the beta.
 >
 > **One update = one build with several features** (Folzy, 2026-10-14): do
 > NOT push every feature separately (each push to `master` starts its own
