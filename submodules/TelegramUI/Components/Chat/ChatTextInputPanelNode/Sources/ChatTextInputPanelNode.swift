@@ -99,6 +99,41 @@ public enum ChatTextInputPanelPasteData {
     case gif(Data)
     case sticker(UIImage, Bool)
     case animatedSticker(Data)
+    // Shadow: a copied file (Word, PDF, zip…), already copied into a temporary file of our own.
+    case files([ChatPastedFile])
+}
+
+// Shadow: the files of one paste as their loads finish, on any queue (`handlePastedFiles`).
+private final class ShadowPastedFileCollector {
+    private let lock = NSLock()
+    private var files: [Int: ChatPastedFile] = [:]
+
+    func set(index: Int, file: ChatPastedFile) {
+        self.lock.lock()
+        self.files[index] = file
+        self.lock.unlock()
+    }
+
+    func orderedFiles() -> [ChatPastedFile] {
+        self.lock.lock()
+        defer { self.lock.unlock() }
+        return self.files.keys.sorted().compactMap { self.files[$0] }
+    }
+}
+
+// Shadow: one pasted file, see `ShadowPastedFiles`.
+public struct ChatPastedFile {
+    public let url: URL
+    public let fileName: String
+    public let mimeType: String
+    public let size: Int64
+
+    public init(url: URL, fileName: String, mimeType: String, size: Int64) {
+        self.url = url
+        self.fileName = fileName
+        self.mimeType = mimeType
+        self.size = size
+    }
 }
 
 final class ChatTextViewForOverlayContent: UIView, ChatInputPanelViewForOverlayContent {
@@ -5930,6 +5965,14 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
     public func chatInputTextNodeShouldPaste() -> Bool {
         let pasteboard = UIPasteboard.general
 
+        // Shadow: a copied file (Word, PDF…) first. Its item may also carry the file's NAME as text,
+        // which the text paths below would insert instead (a name like `Отчёт_2026_.docx` even
+        // parses as markdown). Copied text is never taken here: an item with a text form counts as a
+        // file only when its suggested name has a file extension (`ShadowPastedFiles.fileType`).
+        if self.handlePastedFiles(pasteboard: pasteboard, perform: true) {
+            return false
+        }
+
         // A rich structural fragment (e.g. a copied table/list) from the WYSIWYG editor carries the private
         // `RichTextEditorClipboard.fragmentUTI`, which the legacy NSAttributedString paste below cannot represent
         // (a table would flatten through RTF). Route it to the native backend — which reads the fragment and
@@ -6092,6 +6135,10 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
     /// not. A false positive only offers Paste; the paste itself still decides from the contents.
     public static func pasteboardMayHoldMedia() -> Bool {
         let pasteboard = UIPasteboard.general
+        // Shadow: a copied file (Word, PDF…) — `types` lists identifiers without reading contents.
+        if ShadowPastedFiles.mayHoldFile(pasteboardTypes: pasteboard.types) {
+            return true
+        }
         return pasteboard.hasImages || pasteboard.contains(pasteboardTypes: [
             "com.compuserve.gif",
             "public.mpeg-4",
@@ -6111,6 +6158,12 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
     /// paste the user asked for; `canPasteMedia` answers from `pasteboardMayHoldMedia()` instead.
     public func handlePastedMedia(perform: Bool) -> Bool {
         let pasteboard = UIPasteboard.general
+        // Shadow: a copied file goes first — an item the media paths own (an image or a video file)
+        // is never a file here (`ShadowPastedFiles.fileType`), and a document item may carry a
+        // thumbnail image the image loop below would otherwise send instead of the document.
+        if self.handlePastedFiles(pasteboard: pasteboard, perform: perform) {
+            return true
+        }
         if let data = pasteboard.data(forPasteboardType: "com.compuserve.gif") {
             if perform { self.paste(.gif(data)) }
             return true
@@ -6155,6 +6208,79 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
             }
         }
         return false
+    }
+
+    /// Shadow: sends copied files as documents (`ChatTextInputPanelPasteData.files`). Each item is
+    /// copied to a temporary file of our own (the provider's file is removed when its completion
+    /// returns), and the paste is delivered on the main queue once every item has loaded. Items
+    /// that fail to load are skipped; if none loads, nothing is sent.
+    private func handlePastedFiles(pasteboard: UIPasteboard, perform: Bool) -> Bool {
+        if !ShadowPastedFiles.mayHoldFile(pasteboardTypes: pasteboard.types) {
+            return false
+        }
+        var requests: [(provider: NSItemProvider, typeIdentifier: String, fileName: String)] = []
+        for provider in pasteboard.itemProviders {
+            if let typeIdentifier = ShadowPastedFiles.fileType(itemTypes: provider.registeredTypeIdentifiers, suggestedName: provider.suggestedName) {
+                requests.append((provider, typeIdentifier, ShadowPastedFiles.fileName(suggestedName: provider.suggestedName, typeIdentifier: typeIdentifier)))
+            }
+        }
+        if requests.isEmpty {
+            return false
+        }
+        if !perform {
+            return true
+        }
+
+        let directory = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("shadow-paste-\(Int64.random(in: 0 ... Int64.max))", isDirectory: true)
+        let group = DispatchGroup()
+        let collector = ShadowPastedFileCollector()
+
+        for (index, request) in requests.enumerated() {
+            let itemDirectory = directory.appendingPathComponent("\(index)", isDirectory: true)
+            let destination = itemDirectory.appendingPathComponent(request.fileName)
+            let fileName = request.fileName
+            let mimeType = ShadowPastedFiles.mimeType(fileName: request.fileName, typeIdentifier: request.typeIdentifier)
+            let store: (URL) -> Void = { source in
+                do {
+                    try FileManager.default.createDirectory(at: itemDirectory, withIntermediateDirectories: true)
+                    try? FileManager.default.removeItem(at: destination)
+                    try FileManager.default.copyItem(at: source, to: destination)
+                    let size = (try? FileManager.default.attributesOfItem(atPath: destination.path)[.size] as? NSNumber)?.int64Value ?? 0
+                    collector.set(index: index, file: ChatPastedFile(url: destination, fileName: fileName, mimeType: mimeType, size: size))
+                } catch {
+                }
+            }
+            group.enter()
+            if request.typeIdentifier == "public.file-url" {
+                let _ = request.provider.loadObject(ofClass: URL.self, completionHandler: { url, _ in
+                    if let url, url.isFileURL {
+                        let accessing = url.startAccessingSecurityScopedResource()
+                        store(url)
+                        if accessing {
+                            url.stopAccessingSecurityScopedResource()
+                        }
+                    }
+                    group.leave()
+                })
+            } else {
+                let _ = request.provider.loadFileRepresentation(forTypeIdentifier: request.typeIdentifier, completionHandler: { url, _ in
+                    if let url {
+                        store(url)
+                    }
+                    group.leave()
+                })
+            }
+        }
+
+        group.notify(queue: .main, execute: { [weak self] in
+            let files = collector.orderedFiles()
+            if files.isEmpty {
+                try? FileManager.default.removeItem(at: directory)
+                return
+            }
+            self?.paste(.files(files))
+        })
+        return true
     }
 
     @objc public func editableTextNodeShouldPaste(_ editableTextNode: ASEditableTextNode) -> Bool {
