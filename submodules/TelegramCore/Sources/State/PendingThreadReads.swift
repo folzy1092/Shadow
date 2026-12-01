@@ -78,6 +78,8 @@ private func removePendingThreadRead(transaction: Transaction, item: PendingThre
 private enum ThreadReadRequest {
     case discussion(Api.InputPeer)
     case savedHistory(Api.InputPeer, Api.InputPeer)
+    // AyuGram: Ghost Mode hides read receipts; the queued read is dropped unsent.
+    case suppressed
 }
 
 /// One queued read, pushed until the server has it (a transient error asked again with the backoff), then dropped; a
@@ -87,6 +89,10 @@ private func pushThreadRead(postbox: Postbox, network: Network, item: PendingThr
     return postbox.transaction { transaction -> ThreadReadRequest? in
         guard let peer = transaction.getPeer(peerId), let inputPeer = apiInputPeer(peer) else {
             return nil
+        }
+        // AyuGram: a read queued before Ghost Mode was turned on is not sent either.
+        if currentAyuGramSettings(transaction: transaction).suppressReadReceipts(peerId: peerId) {
+            return .suppressed
         }
         if peer.isMonoForum {
             guard let subPeer = transaction.getPeer(PeerId(item.threadId)).flatMap(apiInputPeer) else {
@@ -101,6 +107,8 @@ private func pushThreadRead(postbox: Postbox, network: Network, item: PendingThr
         switch request {
         case nil:
             Logger.shared.log("SynchronizePeerReadStates", "\(peerId) thread \(item.threadId): read to \(item.maxId) cannot be sent (the chat is not stored or cannot be named); dropped")
+            sent = .single(Void())
+        case .suppressed?:
             sent = .single(Void())
         case let .discussion(inputPeer)?:
             sent = readStateRequestRetryingTransientErrors(network.request(Api.functions.messages.readDiscussion(peer: inputPeer, msgId: Int32(clamping: item.threadId), readMaxId: item.maxId)), describe: { "\(peerId) thread \(item.threadId): messages.readDiscussion(\(item.maxId))" })
