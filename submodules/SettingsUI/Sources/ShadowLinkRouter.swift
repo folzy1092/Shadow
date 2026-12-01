@@ -134,8 +134,11 @@ private func shadowShowUnsupportedLink(context: AccountContext, link: ShadowLink
 private func shadowOpenDeveloperProfile(context: AccountContext, peerId: Int64, username: String?, push: @escaping (ViewController) -> Void) {
     let id = EnginePeer.Id(namespace: Namespaces.Peer.CloudUser, id: EnginePeer.Id.Id._internalFromInt64Value(peerId))
     let open: (EnginePeer) -> Void = { peer in
-        if let controller = context.sharedContext.makePeerInfoController(context: context, updatedPresentationData: nil, peer: peer, mode: .generic, avatarInitiallyExpanded: false, fromChat: false, requestsContext: nil) {
-            push(controller)
+        // 13.5: the profile controller is built asynchronously.
+        Task { @MainActor in
+            if let controller = await context.sharedContext.makePeerInfoController(context: context, updatedPresentationData: nil, peer: peer, mode: .generic, avatarInitiallyExpanded: false, fromChat: false, requestsContext: nil) {
+                push(controller)
+            }
         }
     }
     let _ = (context.engine.data.get(TelegramEngine.EngineData.Item.Peer.Peer(id: id))
@@ -164,8 +167,13 @@ private func shadowOpenProfile(context: AccountContext, target: ShadowProfileTar
     case .me:
         let _ = (context.engine.data.get(TelegramEngine.EngineData.Item.Peer.Peer(id: context.account.peerId))
         |> deliverOnMainQueue).start(next: { peer in
-            if let peer, let controller = context.sharedContext.makePeerInfoController(context: context, updatedPresentationData: nil, peer: peer, mode: .myProfile, avatarInitiallyExpanded: false, fromChat: false, requestsContext: nil) {
-                push(controller)
+            guard let peer else {
+                return
+            }
+            Task { @MainActor in
+                if let controller = await context.sharedContext.makePeerInfoController(context: context, updatedPresentationData: nil, peer: peer, mode: .myProfile, avatarInitiallyExpanded: false, fromChat: false, requestsContext: nil) {
+                    push(controller)
+                }
             }
         })
     case let .id(value):
@@ -176,9 +184,13 @@ private func shadowOpenProfile(context: AccountContext, target: ShadowProfileTar
             guard case let .result(peer) = result else {
                 return
             }
-            if let peer, let controller = context.sharedContext.makePeerInfoController(context: context, updatedPresentationData: nil, peer: peer, mode: .generic, avatarInitiallyExpanded: false, fromChat: false, requestsContext: nil) {
-                push(controller)
-            } else if peer == nil {
+            if let peer {
+                Task { @MainActor in
+                    if let controller = await context.sharedContext.makePeerInfoController(context: context, updatedPresentationData: nil, peer: peer, mode: .generic, avatarInitiallyExpanded: false, fromChat: false, requestsContext: nil) {
+                        push(controller)
+                    }
+                }
+            } else {
                 let presentationData = context.sharedContext.currentPresentationData.with { $0 }
                 context.sharedContext.mainWindow?.present(UndoOverlayController(presentationData: presentationData, content: .info(title: nil, text: "Нет пользователя @\(name).", timeout: nil, customUndoText: nil), elevatedLayout: false, action: { _ in return false }), on: .root)
             }
