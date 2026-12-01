@@ -2,8 +2,8 @@
 
 Файл собран автоматически: `bash tools/shadow-update.sh --inventory`
 
-База сравнения: **release-13.0.0**
-Дата: 2026-10-20 20:09
+База сравнения: **release-13.5**
+Дата: 2026-12-01 16:26
 
 ## Как это читать
 
@@ -16,10 +16,10 @@
   надёжный источник правды — сам diff:
 
   ```bash
-  git diff release-13.0.0 HEAD -- <путь-к-файлу>
+  git diff release-13.5 HEAD -- <путь-к-файлу>
   ```
 
-## Свои файлы форка (210)
+## Свои файлы форка (242)
 
 - `Telegram/Telegram-iOS/CalculatorIcon.alticon/CalculatorIcon@2x.png`
 - `Telegram/Telegram-iOS/CalculatorIcon.alticon/CalculatorIcon@3x.png`
@@ -76,9 +76,11 @@
 - `Telegram/Telegram-iOS/WeatherIcon.alticon/WeatherNotificationIcon.png`
 - `Telegram/Telegram-iOS/WeatherIcon.alticon/WeatherNotificationIcon@2x.png`
 - `Telegram/Telegram-iOS/WeatherIcon.alticon/WeatherNotificationIcon@3x.png`
+- `submodules/AuthorizationUI/Sources/ShadowSessionRestore.swift`
 - `submodules/ChatListUI/Sources/Node/ShadowChatBannerRendering.swift`
 - `submodules/ChatListUI/Sources/ShadowHeaderAvatars.swift`
 - `submodules/Display/Source/TabBarScrollState.swift`
+- `submodules/MediaPickerUI/Sources/ShadowRoundVideoSend.swift`
 - `submodules/PasscodeUI/Sources/ShadowIntruderCamera.swift`
 - `submodules/SettingsUI/Sources/AyuArchiveChatContents.swift`
 - `submodules/SettingsUI/Sources/AyuForkStorageController.swift`
@@ -96,11 +98,13 @@
 - `submodules/SettingsUI/Sources/ShadowEmergencyController.swift`
 - `submodules/SettingsUI/Sources/ShadowFeedSettingsController.swift`
 - `submodules/SettingsUI/Sources/ShadowHeaderButtonsController.swift`
+- `submodules/SettingsUI/Sources/ShadowInputToolbarSettingsController.swift`
 - `submodules/SettingsUI/Sources/ShadowLinkRouter.swift`
 - `submodules/SettingsUI/Sources/ShadowMessageFilterEditController.swift`
 - `submodules/SettingsUI/Sources/ShadowMessageFiltersController.swift`
 - `submodules/SettingsUI/Sources/ShadowMessageScreenshotSettingsController.swift`
 - `submodules/SettingsUI/Sources/ShadowOnlineHistoryController.swift`
+- `submodules/SettingsUI/Sources/ShadowPaperclipActionsController.swift`
 - `submodules/SettingsUI/Sources/ShadowProgressItem.swift`
 - `submodules/SettingsUI/Sources/ShadowPushDiagnosticsController.swift`
 - `submodules/SettingsUI/Sources/ShadowQuickRepliesController.swift`
@@ -111,6 +115,7 @@
 - `submodules/SettingsUI/Sources/ShadowSettingsIcons.swift`
 - `submodules/SettingsUI/Sources/ShadowSettingsSearchIndex.swift`
 - `submodules/SettingsUI/Sources/ShadowSettingsSearchNavigation.swift`
+- `submodules/SettingsUI/Sources/ShadowSpyExclusionsController.swift`
 - `submodules/SettingsUI/Sources/ShadowTimePickerController.swift`
 - `submodules/SettingsUI/Sources/ShadowUpdateController.swift`
 - `submodules/SettingsUI/Sources/ShadowVersionArchiveController.swift`
@@ -136,7 +141,12 @@
 - `submodules/TelegramCore/Sources/AyuGram/DeletedMessageAttribute.swift`
 - `submodules/TelegramCore/Sources/AyuGram/GitConfig.swift`
 - `submodules/TelegramCore/Sources/AyuGram/SavedMessageEditsAttribute.swift`
+- `submodules/TelegramCore/Sources/AyuGram/ShadowAccountLossLog.swift`
+- `submodules/TelegramCore/Sources/AyuGram/ShadowActivityImitation.swift`
+- `submodules/TelegramCore/Sources/AyuGram/ShadowActivityImitationMode.swift`
+- `submodules/TelegramCore/Sources/AyuGram/ShadowActivityOnline.swift`
 - `submodules/TelegramCore/Sources/AyuGram/ShadowAdFilter.swift`
+- `submodules/TelegramCore/Sources/AyuGram/ShadowBotApiPeerId.swift`
 - `submodules/TelegramCore/Sources/AyuGram/ShadowBuildStatus.swift`
 - `submodules/TelegramCore/Sources/AyuGram/ShadowBusinessBotPanel.swift`
 - `submodules/TelegramCore/Sources/AyuGram/ShadowChatBannerStore.swift`
@@ -153,9 +163,11 @@
 - `submodules/TelegramCore/Sources/AyuGram/ShadowChatVoiceSpeed.swift`
 - `submodules/TelegramCore/Sources/AyuGram/ShadowCodeSignature.swift`
 - `submodules/TelegramCore/Sources/AyuGram/ShadowCrashReports.swift`
+- `submodules/TelegramCore/Sources/AyuGram/ShadowDeleteOwnMessages.swift`
 - `submodules/TelegramCore/Sources/AyuGram/ShadowDeviceAccess.swift`
 - `submodules/TelegramCore/Sources/AyuGram/ShadowDisguise.swift`
 - `submodules/TelegramCore/Sources/AyuGram/ShadowDuress.swift`
+- `submodules/TelegramCore/Sources/AyuGram/ShadowEditHistoryRetention.swift`
 - `submodules/TelegramCore/Sources/AyuGram/ShadowFakeGift.swift`
 - `submodules/TelegramCore/Sources/AyuGram/ShadowFakeGiftStore.swift`
 - `submodules/TelegramCore/Sources/AyuGram/ShadowFakeStars.swift`
@@ -164,24 +176,33 @@
 - `submodules/TelegramCore/Sources/AyuGram/ShadowFeedPage.swift`
 - `submodules/TelegramCore/Sources/AyuGram/ShadowHeaderButtons.swift`
 - `submodules/TelegramCore/Sources/AyuGram/ShadowHiddenAccounts.swift`
+- `submodules/TelegramCore/Sources/AyuGram/ShadowInputToolbar.swift`
+- `submodules/TelegramCore/Sources/AyuGram/ShadowInputTranslation.swift`
 - `submodules/TelegramCore/Sources/AyuGram/ShadowIntruderLog.swift`
 - `submodules/TelegramCore/Sources/AyuGram/ShadowLinks.swift`
 - `submodules/TelegramCore/Sources/AyuGram/ShadowLinksEntities.swift`
 - `submodules/TelegramCore/Sources/AyuGram/ShadowLocalHide.swift`
 - `submodules/TelegramCore/Sources/AyuGram/ShadowLocalPins.swift`
 - `submodules/TelegramCore/Sources/AyuGram/ShadowMediaSendQuality.swift`
+- `submodules/TelegramCore/Sources/AyuGram/ShadowMentionAll.swift`
 - `submodules/TelegramCore/Sources/AyuGram/ShadowMessageFilters.swift`
 - `submodules/TelegramCore/Sources/AyuGram/ShadowMessageScreenshotSettings.swift`
 - `submodules/TelegramCore/Sources/AyuGram/ShadowOnlineHistory.swift`
 - `submodules/TelegramCore/Sources/AyuGram/ShadowOwnServerPresence.swift`
+- `submodules/TelegramCore/Sources/AyuGram/ShadowPaperclip.swift`
+- `submodules/TelegramCore/Sources/AyuGram/ShadowPaperclipUserPrankStore.swift`
 - `submodules/TelegramCore/Sources/AyuGram/ShadowPeerName.swift`
+- `submodules/TelegramCore/Sources/AyuGram/ShadowProtectedCopy.swift`
 - `submodules/TelegramCore/Sources/AyuGram/ShadowPushDiagnostics.swift`
+- `submodules/TelegramCore/Sources/AyuGram/ShadowRangeSelection.swift`
 - `submodules/TelegramCore/Sources/AyuGram/ShadowRegistrationDate.swift`
 - `submodules/TelegramCore/Sources/AyuGram/ShadowRegistrationDateFetch.swift`
 - `submodules/TelegramCore/Sources/AyuGram/ShadowReplyTimecode.swift`
 - `submodules/TelegramCore/Sources/AyuGram/ShadowSavedMediaFiles.swift`
 - `submodules/TelegramCore/Sources/AyuGram/ShadowScreenshotAnonymizer.swift`
 - `submodules/TelegramCore/Sources/AyuGram/ShadowScreenshotNotices.swift`
+- `submodules/TelegramCore/Sources/AyuGram/ShadowSelfUserFetch.swift`
+- `submodules/TelegramCore/Sources/AyuGram/ShadowSessionBackup.swift`
 - `submodules/TelegramCore/Sources/AyuGram/ShadowSettingLinks.swift`
 - `submodules/TelegramCore/Sources/AyuGram/ShadowSettingLinksApply.swift`
 - `submodules/TelegramCore/Sources/AyuGram/ShadowSettingsDocument.swift`
@@ -197,8 +218,14 @@
 - `submodules/TelegramCore/Sources/AyuGram/ShadowVersion.swift`
 - `submodules/TelegramCore/Sources/AyuGram/ShadowVoiceTime.swift`
 - `submodules/TelegramUI/Components/Chat/ChatTextInputPanelNode/Sources/ChatTextInputPanelNodeShadowTemplates.swift`
+- `submodules/TelegramUI/Components/Chat/ChatTextInputPanelNode/Sources/ShadowInputToolbar.swift`
+- `submodules/TelegramUI/Components/Chat/ChatTextInputPanelNode/Sources/ShadowPastedFiles.swift`
+- `submodules/TelegramUI/Components/ChatMediaEditorScreen/Sources/ChatMediaEditorScreenShadowRound.swift`
+- `submodules/TelegramUI/Components/ChatMediaSend/Sources/ShadowRoundVideo.swift`
+- `submodules/TelegramUI/Components/ChatMediaSend/Tests/ShadowRoundVideoTests.swift`
 - `submodules/TelegramUI/Components/EntityKeyboard/Sources/AyuEmojiKeyboardOrder.swift`
 - `submodules/TelegramUI/Components/Stories/StoryContainerScreen/Sources/ShadowStoryGhostSession.swift`
+- `submodules/TelegramUI/Components/VideoMessageCameraScreen/Sources/ShadowRoundVideoCameraFallback.swift`
 - `submodules/TelegramUI/Images.xcassets/Chat List/GhostActiveIcon.imageset/Contents.json`
 - `submodules/TelegramUI/Images.xcassets/Chat List/GhostActiveIcon.imageset/ghost_active.pdf`
 - `submodules/TelegramUI/Images.xcassets/Chat List/GhostIcon.imageset/Contents.json`
@@ -217,14 +244,19 @@
 - `submodules/TelegramUI/Images.xcassets/Item List/Icons/Shadow.imageset/Contents.json`
 - `submodules/TelegramUI/Images.xcassets/Item List/Icons/Shadow.imageset/shadow.pdf`
 - `submodules/TelegramUI/Sources/Chat/ChatControllerMessageScreenshot.swift`
+- `submodules/TelegramUI/Sources/Chat/ShadowChatPasteFiles.swift`
+- `submodules/TelegramUI/Sources/Chat/ShadowChatTools.swift`
 - `submodules/TelegramUI/Sources/Chat/ShadowLocalPinsChat.swift`
 - `submodules/TelegramUI/Sources/Chat/ShadowMessageScreenshotGrouping.swift`
+- `submodules/TelegramUI/Sources/Chat/ShadowPaperclipMenu.swift`
 - `submodules/TelegramUI/Sources/Chat/ShadowReplyTimecodeSend.swift`
 - `submodules/TelegramUI/Sources/Chat/ShadowScreenshotMessageAnonymizer.swift`
 - `submodules/TelegramUI/Sources/Chat/ShadowTimecodeReplyContextItem.swift`
+- `submodules/TelegramUI/Sources/ChatControllerForwardAsCopy.swift`
 - `submodules/TelegramUI/Sources/ShadowBusinessBotPinnedTitlePanelNode.swift`
 - `submodules/TelegramUI/Sources/ShadowChatLockUI.swift`
 - `submodules/TelegramUI/Sources/ShadowCrashReporter.swift`
+- `submodules/TelegramUI/Sources/ShadowDeletedReplyQuote.swift`
 - `submodules/TelegramUI/Sources/ShadowDeviceAccessUI.swift`
 - `submodules/TelegramUI/Sources/ShadowDuressUI.swift`
 - `submodules/TelegramUI/Sources/ShadowEasterEggs.swift`
@@ -232,172 +264,208 @@
 - `submodules/TelegramUI/Sources/ShadowIntruderDelivery.swift`
 - `submodules/TelegramUI/Sources/ShadowSettingsSyncManager.swift`
 
-## Правки в файлах апстрима (210)
+## Правки в файлах апстрима (260)
 
 Отсортировано по объёму правок — сверху те, где форк влез сильнее всего.
 
-- `submodules/ChatListUI/Sources/ChatListController.swift` — строк изменено: 836
-- `submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoHeaderNode.swift` — строк изменено: 409
-- `submodules/ChatListUI/Sources/Node/ChatListItem.swift` — строк изменено: 363
-- `submodules/TelegramUI/Sources/ChatControllerForwardMessages.swift` — строк изменено: 316
+- `submodules/ChatListUI/Sources/ChatListController.swift` — строк изменено: 865
+- `submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoHeaderNode.swift` — строк изменено: 444
+- `submodules/ChatListUI/Sources/Node/ChatListItem.swift` — строк изменено: 370
+- `submodules/TelegramUI/Components/VideoMessageCameraScreen/Sources/VideoMessageCameraScreen.swift` — строк изменено: 307
+- `submodules/ChatListUI/Sources/ChatContextMenus.swift` — строк изменено: 304
 - `submodules/TelegramUI/Components/Chat/ChatMessageDateAndStatusNode/Sources/ChatMessageDateAndStatusNode.swift` — строк изменено: 294
 - `submodules/TelegramUI/Sources/ChatManagingBotTitlePanelNode.swift` — строк изменено: 280
-- `submodules/TelegramPresentationData/Sources/Resources/PresentationResourcesSettings.swift` — строк изменено: 268
-- `submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoProfileItems.swift` — строк изменено: 239
-- `submodules/TelegramUI/Components/VideoMessageCameraScreen/Sources/VideoMessageCameraScreen.swift` — строк изменено: 208
-- `submodules/ChatListUI/Sources/ChatContextMenus.swift` — строк изменено: 207
-- `submodules/TelegramUI/Sources/ChatInterfaceStateContextMenus.swift` — строк изменено: 197
-- `submodules/TelegramUI/Components/TabBarComponent/Sources/TabBarComponent.swift` — строк изменено: 180
-- `submodules/TelegramUI/Components/Chat/ChatMessageSelectionInputPanelNode/Sources/ChatMessageSelectionInputPanelNode.swift` — строк изменено: 176
+- `submodules/TelegramPresentationData/Sources/Resources/PresentationResourcesSettings.swift` — строк изменено: 274
+- `submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoProfileItems.swift` — строк изменено: 226
+- `submodules/TelegramUI/Sources/ChatInterfaceStateContextMenus.swift` — строк изменено: 223
+- `submodules/TelegramUI/Sources/SharedAccountContext.swift` — строк изменено: 218
+- `submodules/TelegramUI/Components/Chat/ChatTextInputPanelNode/Sources/ChatTextInputPanelNode.swift` — строк изменено: 199
+- `submodules/TelegramUI/Components/Chat/ChatMessageSelectionInputPanelNode/Sources/ChatMessageSelectionInputPanelNode.swift` — строк изменено: 195
+- `submodules/TelegramUI/Components/TabBarComponent/Sources/TabBarComponent.swift` — строк изменено: 188
 - `submodules/ChatListUI/Sources/ChatListControllerNode.swift` — строк изменено: 162
 - `Telegram/Telegram-iOS/Telegram.icon/icon.json` — строк изменено: 151
 - `submodules/TelegramUI/Components/Stories/StoryContainerScreen/Sources/OpenStories.swift` — строк изменено: 150
-- `submodules/TelegramUI/Sources/SharedAccountContext.swift` — строк изменено: 146
+- `submodules/TelegramUI/Sources/Chat/ChatControllerMediaRecording.swift` — строк изменено: 149
+- `submodules/TelegramUI/Components/ChatListHeaderComponent/Sources/ChatListNavigationBar.swift` — строк изменено: 139
+- `submodules/TelegramUI/Sources/AppDelegate.swift` — строк изменено: 138
 - `submodules/ChatListUI/Sources/Node/ChatListNode.swift` — строк изменено: 138
+- `submodules/TelegramUI/Sources/ChatController.swift` — строк изменено: 135
 - `submodules/TelegramUI/Sources/ChatHistoryEntriesForView.swift` — строк изменено: 134
-- `submodules/TelegramUI/Sources/AppDelegate.swift` — строк изменено: 134
-- `submodules/TelegramUI/Sources/Chat/ChatControllerMediaRecording.swift` — строк изменено: 129
-- `submodules/TelegramUI/Sources/ChatController.swift` — строк изменено: 127
-- `submodules/TelegramUI/Components/Chat/ChatMessageBubbleItemNode/Sources/ChatMessageBubbleItemNode.swift` — строк изменено: 123
+- `submodules/TelegramUI/Components/Chat/ChatMessageBubbleItemNode/Sources/ChatMessageBubbleItemNode.swift` — строк изменено: 130
+- `submodules/TelegramUI/Components/PeerInfo/PeerInfoData/Sources/PeerInfoData.swift` — строк изменено: 125
 - `submodules/TelegramCore/Sources/TelegramEngine/Payments/Stars.swift` — строк изменено: 121
 - `submodules/TelegramCore/Sources/TelegramEngine/Messages/TelegramEngineMessages.swift` — строк изменено: 121
-- `submodules/TelegramUI/Components/ChatTitleView/Sources/ChatTitleComponent.swift` — строк изменено: 115
-- `submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoData.swift` — строк изменено: 113
+- `submodules/TelegramUI/Components/ChatTitleView/Sources/ChatTitleComponent.swift` — строк изменено: 114
 - `submodules/TelegramUI/Sources/TelegramRootController.swift` — строк изменено: 112
-- `submodules/TelegramUI/Components/Stars/StarsTransactionsScreen/Sources/StarsTransactionsScreen.swift` — строк изменено: 112
-- `submodules/TelegramUI/Components/ChatTitleView/Sources/ChatTitleView.swift` — строк изменено: 106
-- `submodules/TabBarUI/Sources/TabBarController.swift` — строк изменено: 105
-- `submodules/TelegramCore/Sources/State/AccountStateManagementUtils.swift` — строк изменено: 99
-- `submodules/TelegramCore/Sources/TelegramEngine/Messages/ApplyMaxReadIndexInteractively.swift` — строк изменено: 97
+- `submodules/TelegramUI/Components/Stars/StarsTransactionsScreen/Sources/StarsTransactionsScreen.swift` — строк изменено: 111
+- `submodules/TabBarUI/Sources/TabBarController.swift` — строк изменено: 106
+- `submodules/TelegramUI/Components/ChatTitleView/Sources/ChatTitleView.swift` — строк изменено: 105
+- `submodules/TelegramUI/Sources/Chat/ChatControllerLoadDisplayNode.swift` — строк изменено: 103
+- `submodules/TelegramCore/Sources/State/Sync/StateReplay+Messages.swift` — строк изменено: 103
+- `submodules/TelegramCore/Sources/TelegramEngine/Messages/ApplyMaxReadIndexInteractively.swift` — строк изменено: 102
+- `submodules/TelegramUI/Sources/ChatControllerForwardMessages.swift` — строк изменено: 101
+- `submodules/TelegramUI/Components/Chat/ChatMessageInteractiveInstantVideoNode/Sources/ChatMessageInteractiveInstantVideoNode.swift` — строк изменено: 100
+- `submodules/TelegramUI/Sources/ChatControllerNode.swift` — строк изменено: 93
 - `submodules/TelegramUI/Components/Chat/ChatMessageActionButtonsNode/Sources/ChatMessageActionButtonsNode.swift` — строк изменено: 93
-- `submodules/TelegramUI/Sources/ChatControllerNode.swift` — строк изменено: 90
+- `submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoScreenSettingsActions.swift` — строк изменено: 89
 - `submodules/LegacyComponents/Sources/TGMediaPickerGalleryInterfaceView.m` — строк изменено: 89
-- `submodules/TelegramUI/Components/ChatListHeaderComponent/Sources/ChatListNavigationBar.swift` — строк изменено: 87
 - `submodules/ItemListPeerItem/Sources/ItemListPeerItem.swift` — строк изменено: 87
-- `submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoScreenSettingsActions.swift` — строк изменено: 86
-- `submodules/TelegramCore/Sources/State/SynchronizePeerReadState.swift` — строк изменено: 86
+- `submodules/TelegramStringFormatting/Sources/PresenceStrings.swift` — строк изменено: 85
 - `submodules/LegacyComponents/Sources/TGMediaPickerGalleryVideoItemView.m` — строк изменено: 83
-- `submodules/DebugSettingsUI/Sources/DebugController.swift` — строк изменено: 83
+- `submodules/TelegramUI/Components/Chat/ChatMessageInteractiveFileNode/Sources/ChatMessageInteractiveFileNode.swift` — строк изменено: 82
+- `submodules/TelegramCore/Sources/State/SynchronizePeerReadState.swift` — строк изменено: 80
 - `submodules/TelegramUI/Components/MediaPlaybackHeaderPanelComponent/Sources/MediaNavigationAccessoryHeaderNode.swift` — строк изменено: 79
-- `submodules/TelegramStringFormatting/Sources/PresenceStrings.swift` — строк изменено: 79
 - `submodules/TelegramBaseController/Sources/MediaNavigationAccessoryHeaderNode.swift` — строк изменено: 79
-- `submodules/TelegramUI/Sources/Chat/ChatControllerLoadDisplayNode.swift` — строк изменено: 77
+- `submodules/TelegramCore/Sources/PendingMessages/EnqueueMessage.swift` — строк изменено: 78
+- `submodules/MediaPickerUI/Sources/MediaPickerScreen.swift` — строк изменено: 76
+- `submodules/DebugSettingsUI/Sources/DebugController.swift` — строк изменено: 76
 - `submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoScreenPerformButtonAction.swift` — строк изменено: 75
 - `submodules/TelegramCore/Sources/State/ManagedAccountPresence.swift` — строк изменено: 74
-- `submodules/MediaPickerUI/Sources/MediaPickerScreen.swift` — строк изменено: 72
-- `submodules/TelegramUI/Components/Chat/ChatMessageInteractiveFileNode/Sources/ChatMessageInteractiveFileNode.swift` — строк изменено: 71
 - `submodules/TelegramCore/Sources/TelegramEngine/Messages/MarkMessageContentAsConsumedInteractively.swift` — строк изменено: 71
 - `submodules/ContactsPeerItem/Sources/ContactsPeerItem.swift` — строк изменено: 69
 - `submodules/TelegramUI/Components/Chat/ChatMessageItemView/Sources/ChatMessageItemView.swift` — строк изменено: 66
 - `Telegram/BUILD` — строк изменено: 66
+- `submodules/TelegramUI/Components/Chat/ChatInstantVideoMessageDurationNode/Sources/ChatInstantVideoMessageDurationNode.swift` — строк изменено: 64
 - `submodules/TelegramUI/Sources/OpenChatMessage.swift` — строк изменено: 63
+- `submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoScreen.swift` — строк изменено: 61
 - `submodules/PasscodeUI/Sources/PasscodeEntryController.swift` — строк изменено: 59
-- `submodules/TelegramUI/Components/Chat/ChatInstantVideoMessageDurationNode/Sources/ChatInstantVideoMessageDurationNode.swift` — строк изменено: 50
+- `submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoSettingsItems.swift` — строк изменено: 54
 - `submodules/LegacyMediaPickerUI/Sources/LegacyMediaPickers.swift` — строк изменено: 50
-- `submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoScreen.swift` — строк изменено: 48
-- `submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoSettingsItems.swift` — строк изменено: 47
+- `submodules/Media/LocalAudioTranscription/Sources/LocalAudioTranscription.swift` — строк изменено: 48
 - `submodules/TabBarUI/Sources/TabBarContollerNode.swift` — строк изменено: 47
 - `submodules/SettingsUI/Sources/DeleteAccountOptionsController.swift` — строк изменено: 47
+- `submodules/Camera/CameraNeo/Sources/CameraNeo.swift` — строк изменено: 43
+- `submodules/ChatListUI/Sources/TabBarChatListFilterController.swift` — строк изменено: 42
 - `Telegram/Telegram-iOS/InfoBazel.plist` — строк изменено: 42
 - `Telegram/Telegram-iOS/Info.plist` — строк изменено: 42
-- `submodules/TelegramCore/Sources/PendingMessages/EnqueueMessage.swift` — строк изменено: 41
+- `submodules/TelegramUI/Sources/ChatHistoryListNode.swift` — строк изменено: 41
 - `submodules/LegacyComponents/Sources/TGVideoEditAdjustments.m` — строк изменено: 41
+- `submodules/ChatPresentationInterfaceState/Sources/ChatPanelInterfaceInteraction.swift` — строк изменено: 41
 - `submodules/TelegramUI/Sources/MediaManager.swift` — строк изменено: 40
-- `submodules/TelegramUI/Sources/ChatHistoryListNode.swift` — строк изменено: 40
+- `submodules/TelegramCore/Sources/Account/AccountManager.swift` — строк изменено: 40
 - `submodules/MtProtoKit/Sources/MTApiEnvironment.m` — строк изменено: 40
-- `submodules/ChatListUI/Sources/TabBarChatListFilterController.swift` — строк изменено: 39
+- `submodules/TelegramUI/Sources/ApplicationContext.swift` — строк изменено: 38
 - `submodules/TelegramUI/Sources/ChatInterfaceTitlePanelNodes.swift` — строк изменено: 37
 - `submodules/SettingsUI/Sources/LogoutOptionsController.swift` — строк изменено: 37
 - `submodules/TelegramUI/Components/Gifts/GiftSetupScreen/Sources/GiftSetupScreen.swift` — строк изменено: 36
-- `submodules/TelegramUI/Components/ChatListHeaderComponent/Sources/NavigationButtonComponent.swift` — строк изменено: 36
 - `submodules/TelegramCore/Sources/TelegramEngine/AccountData/RegisterNotificationToken.swift` — строк изменено: 35
+- `submodules/Postbox/AllowedPostboxAccess.txt` — строк изменено: 35
 - `submodules/TelegramUI/Sources/ApplicationShortcutItem.swift` — строк изменено: 34
-- `submodules/TelegramUI/Sources/ApplicationContext.swift` — строк изменено: 34
 - `Telegram/NotificationService/Sources/NotificationService.swift` — строк изменено: 33
-- `submodules/ChatPresentationInterfaceState/Sources/ChatPanelInterfaceInteraction.swift` — строк изменено: 32
+- `submodules/TelegramUI/Components/NavigationBarComponent/Sources/NavigationButtonComponent.swift` — строк изменено: 32
 - `submodules/ICloudResources/Sources/ICloudResources.swift` — строк изменено: 31
 - `submodules/TelegramCore/Sources/Network/FetchedMediaResource.swift` — строк изменено: 29
+- `submodules/TelegramUI/Components/MediaGrid/Tests/MediaGridViewTests.swift` — строк изменено: 28
+- `submodules/Display/Source/NavigationTransitionCoordinator.swift` — строк изменено: 28
 - `submodules/TelegramUI/Components/Chat/ChatMessageDateAndStatusNode/Sources/StringForMessageTimestampStatus.swift` — строк изменено: 27
 - `submodules/TelegramCore/Sources/TelegramEngine/Payments/StarGifts.swift` — строк изменено: 27
+- `submodules/TelegramUI/Components/MediaGrid/Sources/MediaGridView.swift` — строк изменено: 26
 - `submodules/TelegramCore/Sources/TelegramEngine/Messages/Stories.swift` — строк изменено: 26
 - `submodules/ChatListUI/Sources/Node/ChatListNodeEntries.swift` — строк изменено: 26
 - `submodules/TelegramUI/Sources/AccountContext.swift` — строк изменено: 25
+- `submodules/TelegramCore/Sources/Network/Network.swift` — строк изменено: 25
 - `submodules/ChatListUI/Sources/Node/ChatListPresentationData.swift` — строк изменено: 25
 - `submodules/TelegramCore/Sources/TelegramEngine/Peers/TelegramEnginePeers.swift` — строк изменено: 24
 - `submodules/TelegramCore/Sources/State/ManagedLocalInputActivities.swift` — строк изменено: 23
+- `submodules/TelegramCore/Sources/State/Core/SyncCoreReadStateExecutors.swift` — строк изменено: 23
 - `submodules/LocalAuth/Sources/LocalAuth.swift` — строк изменено: 23
+- `submodules/TelegramUI/Components/ShareScreen/Sources/ShareScreen.swift` — строк изменено: 21
+- `submodules/TelegramCore/Sources/UpdatePeers.swift` — строк изменено: 21
 - `submodules/TelegramCore/Sources/State/ManagedSecretChatOutgoingOperations.swift` — строк изменено: 21
 - `submodules/SettingsUI/Sources/Search/SettingsSearchableItems.swift` — строк изменено: 21
 - `submodules/LocalizedPeerData/Sources/PeerTitle.swift` — строк изменено: 21
 - `submodules/TelegramCore/Sources/State/ManagedAutoremoveMessageOperations.swift` — строк изменено: 20
 - `submodules/ChatListUI/Sources/ChatListSearchListPaneNode.swift` — строк изменено: 20
-- `submodules/TelegramCore/Sources/UpdatePeers.swift` — строк изменено: 19
-- `submodules/TelegramCore/Sources/TelegramEngine/Peers/ChatListFiltering.swift` — строк изменено: 19
 - `submodules/TelegramCore/Sources/State/ManagedRecentStickers.swift` — строк изменено: 19
 - `submodules/TelegramUI/Components/VideoMessageCameraScreen/Sources/ResultPreviewView.swift` — строк изменено: 18
-- `submodules/TelegramUI/Components/Chat/ChatMessageInteractiveInstantVideoNode/Sources/ChatMessageInteractiveInstantVideoNode.swift` — строк изменено: 18
+- `submodules/TelegramCore/Sources/Account/Account.swift` — строк изменено: 18
 - `submodules/TelegramCore/Sources/State/ProcessSecretChatIncomingDecryptedOperations.swift` — строк изменено: 17
 - `submodules/TelegramUI/Components/Stories/StoryContainerScreen/Sources/StoryItemContentComponent.swift` — строк изменено: 16
 - `submodules/TelegramUI/Components/Chat/ChatMessageTextBubbleContentNode/Sources/ChatMessageTextBubbleContentNode.swift` — строк изменено: 16
 - `submodules/TelegramPresentationData/Sources/ChatPresentationData.swift` — строк изменено: 16
-- `submodules/TelegramCore/Sources/Account/Account.swift` — строк изменено: 16
 - `submodules/PasscodeCore/Sources/Passcode.swift` — строк изменено: 16
 - `submodules/TelegramUI/Sources/ChatControllerOpenMessageShareMenu.swift` — строк изменено: 15
 - `submodules/TelegramCore/Sources/Utils/MessageUtils.swift` — строк изменено: 15
 - `submodules/TranslateUI/Sources/Translate.swift` — строк изменено: 14
 - `submodules/SettingsUI/Sources/Themes/ThemeSettingsAppIconItem.swift` — строк изменено: 14
-- `submodules/TelegramUI/Components/ChatListHeaderComponent/Sources/ChatListHeaderComponent.swift` — строк изменено: 13
-- `submodules/TelegramCore/Sources/Network/Network.swift` — строк изменено: 13
+- `submodules/Postbox/AllowedImporters.txt` — строк изменено: 14
 - `submodules/GalleryUI/Sources/GalleryController.swift` — строк изменено: 13
 - `submodules/TelegramUI/Components/MediaPlaybackHeaderPanelComponent/Sources/MediaPlaybackHeaderPanelComponent.swift` — строк изменено: 12
 - `submodules/Display/Source/TabBarController.swift` — строк изменено: 12
 - `submodules/Camera/CameraLegacy/Sources/LegacyCamera.swift` — строк изменено: 12
 - `submodules/TelegramUI/Sources/ChatControllerContentData.swift` — строк изменено: 11
 - `submodules/TelegramUI/Sources/Chat/ChatControllerOpenUsernameContextMenu.swift` — строк изменено: 11
+- `submodules/TelegramUI/Components/NavigationBarComponent/Sources/NavigationBarContentView.swift` — строк изменено: 11
+- `submodules/TelegramUI/Components/ChatMediaSend/Sources/MediaPickerChatMediaSendMapping.swift` — строк изменено: 11
 - `submodules/TelegramUI/Sources/SharedWakeupManager.swift` — строк изменено: 10
 - `submodules/TelegramUI/Components/Stories/StoryContainerScreen/Sources/StoryItemSetContainerComponent.swift` — строк изменено: 10
 - `submodules/TelegramUI/Components/Gifts/GiftViewScreen/Sources/GiftViewScreen.swift` — строк изменено: 10
+- `submodules/TelegramUI/Components/ChatListHeaderComponent/Sources/ChatListHeaderComponent.swift` — строк изменено: 10
 - `submodules/TelegramUI/Components/Chat/ChatMessageMediaBubbleContentNode/Sources/ChatMessageMediaBubbleContentNode.swift` — строк изменено: 10
 - `submodules/TelegramCore/Sources/TelegramEngine/Peers/UpdateCachedPeerData.swift` — строк изменено: 10
 - `submodules/TelegramCore/Sources/TelegramEngine/Peers/TogglePeerChatPinned.swift` — строк изменено: 10
 - `submodules/TelegramCore/Sources/State/SynchronizeSavedGifsOperation.swift` — строк изменено: 10
+- `submodules/TelegramCore/Sources/State/HistoryFillReconciliation.swift` — строк изменено: 10
 - `submodules/Postbox/Sources/Postbox.swift` — строк изменено: 10
+- `submodules/MediaPickerUI/Tests/MediaPickerGridCellDecorationsTests.swift` — строк изменено: 10
+- `submodules/MediaPickerUI/Sources/MediaPickerGridCellDecorations.swift` — строк изменено: 10
 - `submodules/LegacyComponents/PublicHeaders/LegacyComponents/TGVideoEditAdjustments.h` — строк изменено: 10
 - `submodules/AccountContext/Sources/AccountContext.swift` — строк изменено: 10
 - `submodules/TextSelectionNode/Sources/TextSelectionNode.swift` — строк изменено: 9
 - `submodules/TelegramUI/Sources/OpenUrl.swift` — строк изменено: 9
 - `submodules/TelegramUI/Sources/ChatInterfaceInputContexts.swift` — строк изменено: 9
+- `submodules/TelegramUI/Components/NavigationBarComponent/Sources/NavigationBarComponentContent.swift` — строк изменено: 9
 - `submodules/TelegramCore/Sources/TelegramEngine/Stickers/SavedStickers.swift` — строк изменено: 9
 - `submodules/TelegramCore/Sources/State/AccountViewTracker.swift` — строк изменено: 9
+- `submodules/Display/Source/HighlightTrackingButton.swift` — строк изменено: 9
+- `submodules/AccountUtils/Sources/AccountUtils.swift` — строк изменено: 9
 - `submodules/TelegramUI/Components/Chat/ChatMessageInteractiveMediaNode/Sources/ChatMessageInteractiveMediaNode.swift` — строк изменено: 8
+- `submodules/TelegramCore/Sources/State/StoredMessageConfirmation.swift` — строк изменено: 8
 - `submodules/TelegramCore/Sources/ChatInputContent/ChatInputContentModel.swift` — строк изменено: 8
+- `submodules/TelegramCallsUI/Sources/Screencast/ScreenCaptureKitScreencastSource.swift` — строк изменено: 8
+- `submodules/TelegramCallsUI/BUILD` — строк изменено: 8
 - `submodules/Postbox/Sources/ChatListTable.swift` — строк изменено: 8
+- `submodules/MediaPickerUI/Sources/MediaPickerMediaGridHost.swift` — строк изменено: 8
 - `submodules/TelegramUI/Components/Stars/StarsTransferScreen/Sources/StarsTransferScreen.swift` — строк изменено: 7
 - `submodules/TelegramUI/Components/EntityKeyboard/Sources/EmojiPagerContentComponent.swift` — строк изменено: 7
+- `submodules/TelegramCore/Sources/State/Sync/StateReplay+Typing.swift` — строк изменено: 7
 - `submodules/TelegramCore/Sources/State/ManagedSynchronizeChatInputStateOperations.swift` — строк изменено: 7
 - `submodules/ItemListUI/Sources/Items/ItemListDisclosureItem.swift` — строк изменено: 7
 - `submodules/ItemListUI/Sources/ItemListController.swift` — строк изменено: 7
+- `submodules/TelegramUI/Sources/Chat/ChatControllerOpenMessageContextMenu.swift` — строк изменено: 6
 - `submodules/TelegramStringFormatting/Sources/ServiceMessageStrings.swift` — строк изменено: 6
 - `submodules/TelegramCore/Sources/State/PendingMessageManager.swift` — строк изменено: 6
 - `submodules/MtProtoKit/PublicHeaders/MtProtoKit/MTApiEnvironment.h` — строк изменено: 6
 - `submodules/GalleryUI/Sources/Items/ChatImageGalleryItem.swift` — строк изменено: 6
-- `submodules/TelegramUI/Sources/Chat/ChatControllerOpenMessageContextMenu.swift` — строк изменено: 5
+- `submodules/DebugSettingsUI/Sources/SimPlanStatusCheck.swift` — строк изменено: 6
 - `submodules/TelegramUI/Components/Stories/StoryContainerScreen/Sources/StoryContainerScreen.swift` — строк изменено: 5
 - `submodules/TelegramUI/Components/EntityKeyboard/Sources/EntityKeyboard.swift` — строк изменено: 5
+- `submodules/TelegramUI/Components/ChatMediaEditorScreen/Sources/ChatMediaEditorScreen.swift` — строк изменено: 5
 - `submodules/TelegramUI/Components/ChatControllerInteraction/Sources/ChatControllerInteraction.swift` — строк изменено: 5
 - `submodules/TelegramUI/Components/Chat/ChatTextInputPanelNode/Sources/AccessoryItemIconButton.swift` — строк изменено: 5
+- `submodules/TelegramCore/Sources/State/Sync/StateReplayPrepass.swift` — строк изменено: 5
+- `submodules/TelegramCore/Sources/State/MessageCounterExecutors.swift` — строк изменено: 5
 - `submodules/TelegramCore/Sources/State/HistoryViewStateValidation.swift` — строк изменено: 5
 - `submodules/ChatPresentationInterfaceState/Sources/ChatTextInputPanelState.swift` — строк изменено: 5
+- `submodules/AuthorizationUI/Sources/AuthorizationSequencePhoneEntryController.swift` — строк изменено: 5
 - `submodules/AppLock/Sources/AppLock.swift` — строк изменено: 5
 - `submodules/TranslateUI/Sources/ChatTranslation.swift` — строк изменено: 4
+- `submodules/TelegramUI/Components/ShareScreen/BUILD` — строк изменено: 4
 - `submodules/TelegramUI/Components/Settings/PeerNameColorScreen/Sources/UserApperanceScreen.swift` — строк изменено: 4
+- `submodules/TelegramUI/Components/NavigationBarNode/Sources/NavigationBarTransitionRenderer.swift` — строк изменено: 4
+- `submodules/TelegramUI/Components/NavigationBarComponent/Sources/NavigationBarPlatterTransitionView.swift` — строк изменено: 4
 - `submodules/TelegramUI/Components/Gifts/GiftViewScreen/Sources/GiftViewBuyGift.swift` — строк изменено: 4
 - `submodules/TelegramUI/Components/Gifts/GiftOptionsScreen/Sources/GiftOptionsScreen.swift` — строк изменено: 4
 - `submodules/TelegramUI/Components/Chat/ChatMessageReplyInfoNode/Sources/ChatMessageReplyInfoNode.swift` — строк изменено: 4
 - `submodules/TelegramUI/Components/Chat/ChatMessageReactionsFooterContentNode/Sources/ChatMessageReactionsFooterContentNode.swift` — строк изменено: 4
 - `submodules/TelegramUI/Components/Chat/ChatMessageItemCommon/Sources/ChatMessageItemCommon.swift` — строк изменено: 4
 - `submodules/TelegramStringFormatting/Sources/DateFormat.swift` — строк изменено: 4
+- `submodules/TelegramCore/Tests/NetworkTelemetryTests.swift` — строк изменено: 4
+- `submodules/TelegramCore/Sources/State/Sync/StateReplay+ReadStates.swift` — строк изменено: 4
 - `submodules/TelegramCore/Sources/SecretChats/SetSecretChatMessageAutoremoveTimeoutInteractively.swift` — строк изменено: 4
+- `submodules/TelegramCore/Sources/Network/SwitchingNetworkEngine.swift` — строк изменено: 4
+- `submodules/TelegramCore/Sources/Network/RecordingNetworkEngine.swift` — строк изменено: 4
+- `submodules/TelegramCore/Sources/Network/NetworkEngine.swift` — строк изменено: 4
 - `submodules/LegacyComponents/PublicHeaders/LegacyComponents/TGMediaPickerGalleryVideoItemView.h` — строк изменено: 4
 - `submodules/GalleryUI/Sources/SecretMediaPreviewController.swift` — строк изменено: 4
 - `Telegram/Telegram-iOS/Telegram.icon/Assets/Oval.svg` — строк изменено: 4
@@ -406,28 +474,42 @@
 - `submodules/TelegramUI/Components/Chat/ChatSendStarsScreen/Sources/ChatSendStarsScreen.swift` — строк изменено: 3
 - `submodules/TelegramUI/Components/Chat/ChatMessageGiftBubbleContentNode/Sources/ChatMessageGiftBubbleContentNode.swift` — строк изменено: 3
 - `submodules/TelegramUI/Components/Chat/ChatEmptyNode/Sources/ChatEmptyNode.swift` — строк изменено: 3
+- `submodules/TelegramUI/BUILD` — строк изменено: 3
+- `submodules/TelegramCore/Sources/TelegramEngine/Messages/ReplyThreadHistory.swift` — строк изменено: 3
 - `submodules/TelegramCore/Sources/State/ManagedSynchronizeMarkAllUnseenPersonalMessagesOperations.swift` — строк изменено: 3
 - `submodules/TelegramCore/Sources/State/Fetch.swift` — строк изменено: 3
+- `submodules/Display/Source/WindowContent.swift` — строк изменено: 3
+- `submodules/Display/Source/ReservedArea.swift` — строк изменено: 3
 - `submodules/Components/ReactionListContextMenuContent/Sources/ReactionListContextMenuContent.swift` — строк изменено: 3
 - `submodules/ChatListSearchRecentPeersNode/Sources/ChatListSearchRecentPeersNode.swift` — строк изменено: 3
 - `submodules/TelegramUI/Sources/OpenResolvedUrl.swift` — строк изменено: 2
 - `submodules/TelegramUI/Sources/ChatControllerOpenAttachmentMenu.swift` — строк изменено: 2
 - `submodules/TelegramUI/Sources/Chat/ChatControllerPaidMessage.swift` — строк изменено: 2
-- `submodules/TelegramUI/Components/Chat/ChatTextInputPanelNode/Sources/ChatTextInputPanelNode.swift` — строк изменено: 2
+- `submodules/TelegramUI/Components/PeerInfo/ProfileScreen/Sources/Settings/SettingsScreen.swift` — строк изменено: 2
+- `submodules/TelegramUI/Components/NavigationBarNode/Sources/NavigationBarNode.swift` — строк изменено: 2
+- `submodules/TelegramUI/Components/NavigationBarComponent/Sources/NavigationBarComponent.swift` — строк изменено: 2
+- `submodules/TelegramUI/Components/ChatMediaSend/Sources/ChatMediaEditorItemStore.swift` — строк изменено: 2
+- `submodules/TelegramUI/Components/ChatMediaEditorScreen/Sources/ChatMediaEditorScreenMute.swift` — строк изменено: 2
 - `submodules/TelegramUI/Components/Chat/ChatMessageStickerItemNode/Sources/ChatMessageStickerItemNode.swift` — строк изменено: 2
 - `submodules/TelegramUI/Components/Chat/ChatMessageInstantVideoItemNode/Sources/ChatMessageInstantVideoItemNode.swift` — строк изменено: 2
 - `submodules/TelegramUI/Components/Chat/ChatMessageAnimatedStickerItemNode/Sources/ChatMessageAnimatedStickerItemNode.swift` — строк изменено: 2
-- `submodules/TelegramUI/BUILD` — строк изменено: 2
-- `submodules/TelegramCore/Sources/TelegramEngine/Messages/ReplyThreadHistory.swift` — строк изменено: 2
 - `submodules/TelegramCore/Sources/TelegramEngine/AccountData/TelegramEngineAccountData.swift` — строк изменено: 2
 - `submodules/TelegramCore/Sources/State/SynchronizeSavedStickersOperation.swift` — строк изменено: 2
 - `submodules/TelegramCore/Sources/State/ManagedConsumePersonalMessagesActions.swift` — строк изменено: 2
-- `submodules/TelegramCore/Sources/Account/AccountManager.swift` — строк изменено: 2
+- `submodules/TelegramCore/Sources/Network/MtProtoKitEngine.swift` — строк изменено: 2
 - `submodules/SettingsUI/BUILD` — строк изменено: 2
+- `submodules/PeerPresenceStatusManager/Sources/PeerPresenceStatusManager.swift` — строк изменено: 2
+- `submodules/MtProtoKit/PublicHeaders/MtProtoKit/MTRequestMessageService.h` — строк изменено: 2
+- `submodules/MTProtoRustEngine/Tests/MTProtoRustEngineTests/RustEngineEndToEndTests.swift` — строк изменено: 2
+- `submodules/MTProtoRustEngine/Sources/MTProtoRustEngine/RustNetworkSession.swift` — строк изменено: 2
 - `submodules/GalleryUI/Sources/ChatItemGalleryFooterContentNode.swift` — строк изменено: 2
+- `submodules/TelegramUI/Sources/SharedNotificationManager.swift` — строк изменено: 1
 - `submodules/TelegramUI/Components/Stars/StarsTransactionsScreen/BUILD` — строк изменено: 1
+- `submodules/TelegramUI/Components/Chat/ChatMessageInteractiveInstantVideoNode/BUILD` — строк изменено: 1
+- `submodules/TelegramCore/Sources/State/Sync/UpdateInterpreter+Peers.swift` — строк изменено: 1
 - `submodules/TelegramCore/Sources/State/ManagedSynchronizeViewStoriesOperations.swift` — строк изменено: 1
 - `submodules/TelegramCore/Sources/State/ManagedSynchronizeConsumeMessageContentsOperations.swift` — строк изменено: 1
+- `submodules/MtProtoKit/Sources/MTRequestMessageService.m` — строк изменено: 1
 - `submodules/ChatListUI/BUILD` — строк изменено: 1
 - `Telegram/Telegram-iOS/DefaultAppIcon.xcassets/AppIconLLC.appiconset/Simple@87x87.png` — строк изменено: 0
 - `Telegram/Telegram-iOS/DefaultAppIcon.xcassets/AppIconLLC.appiconset/Simple@80x80.png` — строк изменено: 0

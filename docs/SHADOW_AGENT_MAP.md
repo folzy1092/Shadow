@@ -148,7 +148,10 @@ UI-проекция настроек выбирается в `TelegramRootContro
   `MarkMessageContentAsConsumedInteractively.swift`;
 - просмотры постов и историй: `AccountViewTracker.swift`, `Stories.swift`;
 - отправка без онлайна: `AyuDelayedSend.swift` (через schedule_date) + `EnqueueMessage.swift`;
-- уведомления о скриншотах **не отправляются никогда** (`ShadowScreenshotNotices.swift`).
+- уведомления о скриншотах **не отправляются никогда** (`ShadowScreenshotNotices.swift`);
+- путь Lean sync core (13.5, §5r): `State/Core/SyncCoreReadStateExecutors.swift`,
+  `requestMessageCounterReadAll` в `State/MessageCounterExecutors.swift`; чтения тредов —
+  через очередь `addPendingThreadRead` (проверка перед постановкой).
 
 **Призрак перед историями (1.5.2).** Предложение в `OpenStories.swift`
 (`openPeerStoriesCustom`): кнопки столбиком — «Включить призрака» сверху,
@@ -1080,6 +1083,67 @@ UI-проекция настроек выбирается в `TelegramRootContro
   только под `#if compiler(>=6.4)`; автомерж оставлял двойные `deinit` и дубли
   в `deps` BUILD-файлов; фейковые профили CI просрочены с 2026-10-30
   (`build-system/ci/allow_expired_fake_profiles.py`).
+
+## 5r. База Telegram 13.5 (2026-12-01, Shadow 2.5.0)
+
+- Мерж тега `release-13.5` (4334a025cf) в ветке `update-release-13.5`, база мержа —
+  `release-13.2` (24638bc69b). **46 конфликтов** (40 Swift, BUILD, `versions.json`,
+  два списка Postbox, `docs/state-sync.md`). Собрано без компилятора (облачная сессия
+  на Linux): первый CI-раунд покажет ошибки типов. `versions.json`: `app` 13.5,
+  `fork` 2.5.0, Xcode по-прежнему 26.6 / deploy 26.2 / macOS 26 (апстрим на 27.1/27).
+- **Lean sync core** (`submodules/TelegramCore/SyncCore`, хост `Sources/State/Core/`):
+  новый путь синхронизации, включается серверным `ios_lean_sync_core` или Debug-переключателем
+  (по умолчанию выключен). Его исполнители шлют запросы сами, поэтому Призрак
+  продублирован и там: `SyncCoreReadStateExecutors.swift` (`syncCorePeerReadPush`,
+  `syncCoreThreadReadPush`) и `requestMessageCounterReadAll` в
+  `MessageCounterExecutors.swift`. Очередь исходящих (outbox) ядра запускает те же
+  функции старого пути с `once:`, где хуки уже стоят; реплей (анти-удаление) общий.
+  Каждая сборка компилирует Lean-тулчейн (`lean_toolchain` в `MODULE.bazel`, качается с
+  github.com) и проверяет доказательства — сборка стала дольше.
+- **Куда переехали хуки Призрака:** чтения тредов теперь не шлются сразу, а ставятся в
+  очередь `addPendingThreadRead` (`PendingThreadReads.swift`) — проверка
+  `suppressReadReceipts` стоит перед постановкой (`ApplyMaxReadIndexInteractively.swift`,
+  `ReplyThreadHistory.swift`); «прочитать всё» упоминаний/реакций/голосов строится через
+  `messageCounterReadAllRequest` (проверка `effectiveHideConsumed` осталась в
+  `synchronizeMarkAllUnseen*`); `SynchronizePeerReadState` повторяет запросы при временной
+  ошибке (`readStateRequestRetryingTransientErrors`), хук обёрнут вокруг них.
+- **Анти-удаление:** `applyDeleteMessagesWithGlobalIds` теперь ещё сбрасывает счётчики
+  неатрибутированных id (`forgetMessageCountersOfUnattributedIds`) — в обеих ветках;
+  `historyFillCandidates` (вынесено апстримом) по-прежнему пропускает сохранённые удалённые.
+- **Список чатов v2 стал апстримным по умолчанию** (`ChatListV2Screen`). Все фичи форка
+  в списке чатов (кнопка Призрака, кнопки шапки, скрытая «Все чаты», компактная панель,
+  быстрые ссылки и т. д.) живут в старом `ChatListControllerImpl`, поэтому
+  `SharedAccountContextImpl.latchChatListV2` в форке всегда отвечает false. Перенос
+  фич в v2 — отдельная задача. Меню вкладки «Чаты» вынесено в
+  `presentChatListTabBarMenu`: «Все чаты» скрывается через `isFolderOpen`.
+  Settings v2 и Profile v2 у апстрима выключены по умолчанию (фичи форка там не
+  подключены; `SettingsScreen` передаёт `hiddenAccountsCount: .single(0)`).
+- **Вкладка «Контакты» вернулась** у апстрима, когда вкладка News скрыта (у форка она
+  скрыта): лента форка вставляется среди вкладок с учётом неё.
+- **Свайп между вкладками** (апстрим, `TabBarController`, серверный killswitch
+  `ios_killswitch_disable_tab_swipe`) смержен с прячущейся при прокрутке нижней панелью
+  (`resetScrollVisibility` перенесён в `connectCurrentController`).
+- **Расшифровка голосовых и кружков на устройстве** теперь есть у апстрима
+  (`LocalMessageTranscription`, tinyasr, включена без Premium по умолчанию). Сначала
+  работает она; путь форка (Apple Speech, настройка `localVoiceTranscription`) — где
+  апстримная выключена или недоступна.
+- `PeerInfoData.swift` переехал в модуль `PeerInfo/PeerInfoData` (публичный API);
+  правки форка (скрытые аккаунты, замки чатов, дата регистрации, «серия») перенесены.
+- Шаринг: `ShareController` заменён на `ShareScreen` (`ShareScreenSendCoordinator`), он
+  шлёт через `enqueueMessages` — защищённая пересылка копией работает.
+- Кружок: апстрим добавил свой сторож первого кадра (#256,
+  `VideoMessageRecordingStartWatchdog`); сторож остановки форка (10 с, `.failed`)
+  остался в ветке, где кадры уже были.
+- **Подвохи сборки (Xcode 26.6):** iOS 27-only API под `#if compiler(>=6.4)` —
+  `ScreenCaptureKitScreencastSource.swift` (захват экрана в звонке через ScreenCaptureKit,
+  в сборках форка выключен; `-weak_framework ScreenCaptureKit` убран из
+  `TelegramCallsUI/BUILD`), `SimPlanStatusCheck.swift` (`CTCellularPlanStatus`).
+  В самом `release-13.5` вызов `makeChatListController` в
+  `PeerInfoScreenSettingsActions.swift` был без обязательного `isSideList:` — исправлено.
+  Debug-пункты маскировки переехали на id 200+ (апстрим занял 116…123, одинаковые id
+  роняют список). Контракт-тесты, которые читали переехавший код, обновлены
+  (`PeerInfoData`, `ShareScreen`, порядок расшифровки, отклонённые папки — теперь
+  апстримный `chatListFiltersKnownToServer`).
 
 ## 7. Подводные камни
 
