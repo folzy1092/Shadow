@@ -423,6 +423,8 @@ public struct PresentationResourcesSettings {
     public static var autoTranslate: UIImage? { return renderSettingsIcon(name: "Item List/Icons/Translation", backgroundColors: [colorPurple]) }
     public static var emojiStatus: UIImage? { return renderSettingsIcon(name: "Item List/Icons/Status", backgroundColors: [colorBlue]) }
     public static var location: UIImage? { return renderSettingsIcon(name: "Item List/Icons/Location", backgroundColors: [colorLightBlue]) }
+    public static var camera: UIImage? { return renderSettingsIcon(name: "Item List/Icons/Video", backgroundColors: [colorGreen]) }
+    public static var microphone: UIImage? { return renderSettingsIcon(name: "Item List/Icons/Microphone", backgroundColors: [colorOrange]) }
     public static let groupRequests = renderAttachAppIcon(iconImage: UIImage(bundleImageName: "Chat/Info/GroupRequestsIcon"))
     
     public static var calls: UIImage? { return renderSettingsIcon(name: "Item List/Icons/Phone", backgroundColors: [colorOrange]) }

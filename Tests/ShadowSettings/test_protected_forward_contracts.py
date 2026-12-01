@@ -41,13 +41,12 @@ class ProtectedForwardContracts(unittest.TestCase):
         self.assertIn("let asCopy = asCopy || ShadowProtectedCopy.needsCopy(messages)", forward)
 
     def test_share_sheet_in_the_app_goes_through_enqueue_messages(self):
-        # In the main app ShareController uses shareLegacy (enqueueMessages), so
-        # the net covers gallery, profile media and search shares.
-        share = read("ShareController/Sources/ShareController.swift")
-        self.assertIn("if self.environment.isMainApp {\n                useLegacy = true", share.replace("\r\n", "\n"))
-        legacy = share.split("private func shareLegacy(", 1)[1]
-        self.assertIn("enqueueMessages(account: currentContext.context.account", legacy)
-
+        # Telegram 13.5 replaced ShareController's sheet with ShareScreen; its
+        # sends (forwards included) still go through enqueueMessages, so the
+        # net covers gallery, profile media and search shares.
+        share = read("TelegramUI/Components/ShareScreen/Sources/ShareScreenSendCoordinator.swift")
+        self.assertIn("signals.append(enqueueMessages(account: self.context.account, peerId: peer.id, messages: messages))", share)
+        self.assertIn("messages.append(.forward(source: message.id, threadId: threadId", share)
 
 if __name__ == "__main__":
     unittest.main()

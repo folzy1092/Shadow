@@ -51,6 +51,12 @@ swift_library(
     copts = [
         "-warnings-as-errors",
     ],
+    # ScreenCaptureKit (in-app screen sharing, iOS 27) is in the device SDK only: weak, so iOS 15-26
+    # launch, and not on the simulator, whose SDK has no such framework to link against.
+    # Shadow: the fork's CI builds with Xcode 26.6, whose iOS SDK has no ScreenCaptureKit; the in-app capture is
+    # compiled out there (`compiler(>=6.4)` in ScreenCaptureKitScreencastSource.swift), so nothing is linked.
+    # With Xcode 27 restore: select({simulator: [], default: ["-Wl,-weak_framework,ScreenCaptureKit"]}).
+    linkopts = [],
     data = [
         ":TelegramCallsUIBundle",
     ],
@@ -67,6 +73,7 @@ swift_library(
         "//submodules/DeviceAccess:DeviceAccess",
         "//submodules/TelegramAudio:TelegramAudio",
         "//submodules/TelegramVoip:TelegramVoip",
+        "//submodules/BroadcastPlayback:BroadcastPlayback",
         "//submodules/ItemListUI:ItemListUI",
         "//submodules/OverlayStatusController:OverlayStatusController",
         "//submodules/AppBundle:AppBundle",
@@ -135,6 +142,8 @@ swift_library(
         "//submodules/TelegramUI/Components/Calls/VideoChatMicButtonComponent",
         "//submodules/TelegramUI/Components/AlertComponent",
         "//submodules/TelegramUI/Components/AlertComponent/AlertInputFieldComponent",
+        "//submodules/TelegramUI/Components/AlertComponent/AlertHeaderComponent",
+        "//submodules/TelegramUI/Components/AvatarComponent",
         "//submodules/TelegramUI/Components/GlassControls",
     ],
     visibility = [
@@ -159,6 +168,8 @@ swift_library(
         "//submodules/TelegramUI/Components/Calls/CallScreen",
         "//submodules/TelegramCore:TelegramCore",
         "//submodules/SSignalKit/SwiftSignalKit:SwiftSignalKit",
+        "//submodules/MediaPlayer:UniversalMediaPlayer",
+        "//submodules/TelegramVoip:TelegramVoip",
     ],
 )
 
@@ -172,6 +183,9 @@ ios_unit_test(
     name = "TelegramCallsUITests",
     minimum_os_version = "15.0",
     runner = ":TelegramCallsUITestRunner",
+    resources = [
+        "//submodules/MediaPlayer:Tests/Fixtures/fragment.mp4",
+    ],
     deps = [
         ":TelegramCallsUITestsLib",
     ],

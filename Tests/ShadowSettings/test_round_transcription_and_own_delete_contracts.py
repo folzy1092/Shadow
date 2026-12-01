@@ -32,7 +32,10 @@ class RoundVideoTranscriptionContracts(unittest.TestCase):
         node = read(self.NODE)
         self.assertIn("import LocalAudioTranscription", node)
         self.assertIn("&& shadowUsesLocalRoundVideoTranscription(item: item)", node)
-        self.assertIn("if !shadowLocalTranscription && transcriptionText == nil", node)
+        # Telegram 13.5's own on-device transcription goes first; the fork's path otherwise.
+        self.assertIn("let shadowLocalTranscription = !upstreamLocalTranscription && shadowUsesLocalRoundVideoTranscription(item: item)", node)
+        self.assertIn("if transcriptionText == nil && !upstreamLocalTranscription && !shadowLocalTranscription && !self.serverTranscriptionAllowed()", node)
+        self.assertIn("} else if shadowLocalTranscription {", node)
         self.assertIn("extractAudioTrackForTranscription(videoPath: path)", node)
         self.assertIn("storeLocallyTranscribedAudio(messageId: messageId", node)
         build = (SUB / "TelegramUI/Components/Chat/ChatMessageInteractiveInstantVideoNode/BUILD").read_text(encoding="utf-8")

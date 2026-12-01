@@ -26,7 +26,7 @@ class ChatLockBypassContracts(unittest.TestCase):
         self.assertIn("&& peerId != context.account.peerId\n", menus)
 
     def test_side_doors_are_closed(self):
-        profile = read("TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoData.swift")
+        profile = read("TelegramUI/Components/PeerInfo/PeerInfoData/Sources/PeerInfoData.swift")
         self.assertIn("return shadowFilterLockedPanes(panes, accountPeerId: accountPeerId, peerId: lockedPeerId)", profile)
         search = read("ChatListUI/Sources/ChatListSearchListPaneNode.swift")
         self.assertIn("if ShadowChatLockStore.shared.isLocked(accountPeerId: shadowAccountPeerId, peerId: messageId.peerId.toInt64()) {", search)
@@ -53,7 +53,7 @@ class ChatLockBypassContracts(unittest.TestCase):
         self.assertIn("overlay.setUnavailable(hiddenInSpace)", ui)
         self.assertIn("!hiddenInSpace && !overlay.didAutoAuthenticate", ui)
         self.assertIn("forName: ShadowSpaceStore.didChangeNotification", ui)
-        profile = read("TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoData.swift")
+        profile = read("TelegramUI/Components/PeerInfo/PeerInfoData/Sources/PeerInfoData.swift")
         self.assertIn("|| spaces.isHidden(accountPeerId: accountPeerId.toInt64(), peerId: peerId.toInt64())", profile)
 
 

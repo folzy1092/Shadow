@@ -60,7 +60,10 @@ class CleanInterfaceContracts(unittest.TestCase):
         self.assertIn("arguments.file.isVoice, !arguments.associatedData.isPremium", helper)
         self.assertIn(".localVoiceTranscription", helper)
         self.assertIn("if shadowLocalTranscription || context.sharedContext.immediateExperimentalUISettings.localTranscription", node)
-        self.assertIn("if !shadowLocalTranscription && transcriptionText == nil", node)
+        # Telegram 13.5 transcribes on the device itself (LocalMessageTranscription); the fork's
+        # path runs where that one is off, and skips the Premium/trial check like it.
+        self.assertIn("let shadowLocalTranscription = !upstreamLocalTranscription && (self.arguments.flatMap { shadowUsesLocalVoiceTranscription(arguments: $0) } ?? false)", node)
+        self.assertIn("if transcriptionText == nil && !upstreamLocalTranscription && !shadowLocalTranscription && !self.serverTranscriptionAllowed()", node)
 
     def test_quick_reply_templates(self):
         state = read("ChatPresentationInterfaceState/Sources/ChatTextInputPanelState.swift")
@@ -196,8 +199,11 @@ class CleanInterfaceContracts(unittest.TestCase):
         peers = read("TelegramCore/Sources/TelegramEngine/Peers/TelegramEnginePeers.swift")
         self.assertIn("if !shadowUnlimited && threadIds.count + 1 > limit", peers)
         filtering = read("TelegramCore/Sources/TelegramEngine/Peers/ChatListFiltering.swift")
-        self.assertIn("rejectedFilterIds", filtering)
-        self.assertIn("return remoteFilters.first(where: { $0.id == filter.id })", filtering)
+        # Telegram 13.5 keeps a folder the server rejected local itself: only
+        # updates that succeeded count as known to the server (the fork's
+        # former rejectedFilterIds did the same).
+        self.assertIn("succeededUpdates: succeededUpdates.with { $0 },", filtering)
+        self.assertIn("!updatedIds.contains(remoteFilter.id) || succeededUpdates.contains(remoteFilter.id)", filtering)
         settings = read("TelegramCore/Sources/AyuGram/AyuGramSettings.swift")
         self.assertIn('forKey: "unlimitedPinnedChats")) ?? 1) != 0', settings)
         hub = read("SettingsUI/Sources/AyuGramSettingsController.swift")

@@ -31,7 +31,7 @@ class ChatStreakContracts(unittest.TestCase):
         self.assertIn("if let streak = shadowChatStreakText(context: context, user: user) {", items)
         self.assertIn("user.botInfo == nil", items)
         self.assertIn("ShadowChatLockStore.shared.requiresUnlock(accountPeerId: accountPeerId, peerId: peerId)", items)
-        data = read("TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoData.swift")
+        data = read("TelegramUI/Components/PeerInfo/PeerInfoData/Sources/PeerInfoData.swift")
         self.assertIn("forName: ShadowChatStreakStore.didChangeNotification", data)
 
     def test_counting(self):
