@@ -2585,7 +2585,7 @@ public class ChatListItemNode: ItemListRevealOptionsItemNode {
                         isRemovedFromTotalUnreadCount = isRemovedFromTotalUnreadCountValue
                     }
                     peerPresence = peerPresenceValue.flatMap { presence -> EnginePeer.Presence in
-                        return EnginePeer.Presence(status: presence.status, lastActivity: 0)
+                        return EnginePeer.Presence(status: presence.status, lastActivity: shadowChatListLastActivity(presence.lastActivity))
                     }
                     draftState = draftStateValue
                     mediaDraftContentType = peerData.mediaDraftContentType
@@ -4239,7 +4239,9 @@ public class ChatListItemNode: ItemListRevealOptionsItemNode {
                 
                     if !displayAsMessage {
                         if case let .user(peer) = renderedPeer.chatMainPeer, let presence = presence, !isServicePeer(peer) && !peer.flags.contains(.isSupport) && peer.id != item.context.account.peerId {
-                            let updatedPresence = EnginePeer.Presence(status: presence.status, lastActivity: 0)
+                            // Shadow: «В сети по активности» keeps the last seen activity, so the
+                            // dot lights up after a message or typing (upstream zeroes it here).
+                            let updatedPresence = EnginePeer.Presence(status: presence.status, lastActivity: shadowChatListLastActivity(presence.lastActivity))
                             let timestamp = Int32(CFAbsoluteTimeGetCurrent() + NSTimeIntervalSince1970)
                             let relativeStatus = relativeUserPresenceStatus(updatedPresence, relativeTo: timestamp)
                             if case .online = relativeStatus {
@@ -5844,7 +5846,7 @@ public class ChatListItemNode: ItemListRevealOptionsItemNode {
                     strongSelf.shadowUpdateChatBanner(item: item, size: CGSize(width: layout.contentSize.width, height: itemHeight), alpha: item.interaction.inlineNavigationLocation.flatMap { 1.0 - $0.progress } ?? 1.0, transition: transition)
                     
                     if let peerPresence = peerPresence {
-                        strongSelf.peerPresenceManager?.reset(presence: EnginePeer.Presence(status: peerPresence.status, lastActivity: 0), isOnline: online)
+                        strongSelf.peerPresenceManager?.reset(presence: EnginePeer.Presence(status: peerPresence.status, lastActivity: shadowChatListLastActivity(peerPresence.lastActivity)), isOnline: online)
                     }
                     
                     strongSelf.updateLayout(size: CGSize(width: layout.contentSize.width, height: itemHeight), leftInset: params.leftInset, rightInset: params.rightInset)

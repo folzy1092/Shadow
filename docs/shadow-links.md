@@ -108,6 +108,7 @@
 | `shadow://spy/online-history` | Записывать, когда контакты в сети |
 | `shadow://spy/online-history-selected` | История в сети: только выбранные чаты |
 | `shadow://spy/online-history-chats` | История в сети: выбранные чаты (только открыть) |
+| `shadow://spy/activity-online` | В сети по активности (с 2.4.0) |
 | `shadow://spy/save-stories` | Сохранять просмотренные истории |
 
 **Кастомизация**

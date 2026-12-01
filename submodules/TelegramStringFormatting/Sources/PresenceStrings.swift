@@ -355,7 +355,7 @@ public func relativeUserPresenceStatus(_ presence: EnginePeer.Presence, relative
             return .lastSeen(at: statusTimestamp)
         }
     case .recently:
-        let activeUntil = presence.lastActivity + 30
+        let activeUntil = presence.lastActivity + shadowActivityOnlineWindow() // Shadow: «В сети по активности» (was 30)
         if activeUntil >= timestamp {
             return .online(at: activeUntil)
         } else {
@@ -628,7 +628,7 @@ public func stringAndActivityForUserPresence(strings: PresentationStrings, dateT
             }
         }
     case .recently:
-        let activeUntil = presence.lastActivity + 30
+        let activeUntil = presence.lastActivity + shadowActivityOnlineWindow() // Shadow: «В сети по активности» (was 30)
         if activeUntil >= timestamp {
             return (strings.Presence_online, true)
         } else {
@@ -720,7 +720,7 @@ public func userPresenceStringRefreshTimeout(_ presence: TelegramUserPresence, r
             }
         }
     case .recently:
-        let activeUntil = presence.lastActivity + 30
+        let activeUntil = presence.lastActivity + shadowActivityOnlineWindow() // Shadow: «В сети по активности» (was 30)
         if activeUntil >= timestamp {
             return Double(activeUntil - timestamp + 1)
         } else {

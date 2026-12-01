@@ -257,6 +257,7 @@ public enum ShadowSettingLinks {
         ShadowSettingLink(screen: "spy", slug: "online-history", entryId: 26, key: "onlineHistory", title: "Записывать, когда контакты в сети", icon: "chart.bar"),
         ShadowSettingLink(screen: "spy", slug: "online-history-selected", entryId: 38, key: "onlineHistorySelectedOnly", title: "История в сети: только выбранные чаты", parentEntryId: 26, since: "1.14.2"),
         ShadowSettingLink(screen: "spy", slug: "online-history-chats", entryId: 39, key: nil, title: "История в сети: выбранные чаты", parentEntryId: 26, since: "1.14.2"),
+        ShadowSettingLink(screen: "spy", slug: "activity-online", entryId: 41, key: "activityOnline", title: "В сети по активности", icon: "circle.fill", since: "2.4.0"),
         ShadowSettingLink(screen: "spy", slug: "save-stories", entryId: 29, key: "saveViewedStories", title: "Сохранять просмотренные истории"),
 
         // Кастомизация (AyuCustomizationEntry)

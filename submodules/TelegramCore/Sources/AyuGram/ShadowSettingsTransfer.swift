@@ -113,6 +113,7 @@ public enum ShadowSettingsTransfer {
         "paperclipPrankImitation": \.paperclipPrankImitation,
         "inputToolbar": \.inputToolbar,
         "onlineHistory": \.onlineHistory,
+        "activityOnline": \.activityOnline,
         "onlineHistorySelectedOnly": \.onlineHistorySelectedOnly,
         "saveViewedStories": \.saveViewedStories,
         "screenshotAnonymize": \.messageScreenshot.anonymize,

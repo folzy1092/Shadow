@@ -9,6 +9,13 @@ import EncryptionProvider
 extension ReplayContext {
     func applyAddPeerInputActivity(_ chatPeerId: PeerActivitySpace, _ peerId: PeerId?, _ activity: PeerInputActivity?) {
         if let peerId = peerId {
+            // Shadow: «В сети по активности» — typing, recording a voice or video message,
+            // choosing a sticker… is activity too, like an incoming message
+            // (updatePeerPresenceLastActivities in StateReplay+Finalize). The interpreter only
+            // passes activities from a batch less than 60 s old.
+            if activity != nil, peerId.namespace == Namespaces.Peer.CloudUser, peerId != accountPeerId, currentAyuGramSettings(transaction: transaction).activityOnline {
+                recordPeerActivityTimestamp(peerId: peerId, timestamp: Int32(Date().timeIntervalSince1970), into: &peerActivityTimestamps)
+            }
             if updatedTypingActivities[chatPeerId] == nil {
                 updatedTypingActivities[chatPeerId] = [peerId: activity]
             } else {

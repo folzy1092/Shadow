@@ -344,6 +344,10 @@ the latter. `replayFinalState` runs, in order:
    kept). `.UpdateState`, `.UpdateChannelState`, `.UpdateChannelInvalidationPts` and
    `.UpdateChannelSynchronizedUntilMessage` end no batch and go into `StateAdvance`, last value per kind and channel
    (`ReplayBatchingTests`).
+   The prepass also collects `peerActivityTimestamps` (authors of non-automatic incoming messages); with Shadow's
+   «В сети по активности» (`AyuGramSettings.activityOnline`) it skips `.WasScheduled` messages, and
+   `applyAddPeerInputActivity` adds a user's typing with the device time. `finalize` writes them as presence
+   `lastActivity` (`applyPeerActivityTimestamps`); nothing else in the replay reads them.
 5. `applyContentOperations`: 89 labels, no default. `walletTonConnectEvents(operation:)` runs first for each operation;
    then a read-state operation for a stored non-member channel (not a monoforum) is skipped (invariant 30);
    `.UpdateAttachMenuBots` and `.UpdateWalletTonConnectEvent` do nothing; the four state labels are unreachable; the

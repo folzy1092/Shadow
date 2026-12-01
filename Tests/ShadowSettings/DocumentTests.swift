@@ -91,6 +91,8 @@ struct DocumentTests {
         check(silent.settings["silentSendFrom"] == .integer(1380) && silent.settings["silentSendTo"] == .integer(480), "Silent send schedule is portable")
         let translation = try ShadowSettingsDocument.decode(ShadowSettingsDocument(settings: ["localChatTranslation": .bool(false)]).encoded())
         check(translation.settings["localChatTranslation"] == .bool(false), "Local chat translation toggle is portable")
+        let activityOnline = try ShadowSettingsDocument.decode(ShadowSettingsDocument(settings: ["activityOnline": .bool(true)]).encoded())
+        check(activityOnline.settings["activityOnline"] == .bool(true), "Activity online toggle is portable")
         let imitation = try ShadowSettingsDocument.decode(ShadowSettingsDocument(settings: ["paperclipMenu": .bool(false)]).encoded())
         check(imitation.settings["paperclipMenu"] == .bool(false), "Activity imitation toggle is portable")
         // 2.0.0: formatting panel and translation pairs.

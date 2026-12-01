@@ -72,6 +72,7 @@ struct ReplayPrepass {
         var addedOperationIncomingMessageIds: [MessageId] = []
         var addedConferenceInvitationMessagesIds: [MessageId] = []
 
+        let shadowActivityOnline = currentAyuGramSettings(transaction: transaction).activityOnline
         for operation in finalState.state.operations {
             switch operation {
             case let .AddMessages(messages, location):
@@ -89,7 +90,9 @@ struct ReplayPrepass {
                                             }
                                         }
                                     }
-                                    if !isAutomatic {
+                                    // Shadow: with «В сети по активности» a message the server sent from a
+                                    // schedule ("send when online" included) is not its author's activity.
+                                    if ShadowActivityOnline.messageCountsAsActivity(enabled: shadowActivityOnline, wasScheduled: message.flags.contains(.WasScheduled), isAutomatic: isAutomatic) {
                                         recordPeerActivityTimestamp(peerId: authorId, timestamp: message.timestamp, into: &peerActivityTimestamps)
                                     }
                                 }

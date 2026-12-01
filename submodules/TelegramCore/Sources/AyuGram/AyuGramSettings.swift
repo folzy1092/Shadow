@@ -219,6 +219,10 @@ public struct AyuGramSettings: Codable, Equatable {
     // (PeerId.toInt64()) are recorded and shown.
     public var onlineHistorySelectedOnly: Bool = false
     public var onlineHistoryPeerIds: [Int64] = []
+    // «В сети по активности» (ShadowActivityOnline): someone who hides their
+    // last seen shows as online for 5 minutes after a message, a read or
+    // typing, instead of Telegram's 30 seconds.
+    public var activityOnline: Bool = false
     // Keep a local copy of viewed stories (ShadowStoryArchive).
     public var saveViewedStories: Bool = false
     public var settingsIconBackgroundColor: Int32 = 0x1C1C1E
@@ -538,6 +542,7 @@ public struct AyuGramSettings: Codable, Equatable {
         settings.localChatTranslation = false
         settings.paperclipMenu = false
         settings.inputToolbar = false
+        settings.activityOnline = false
         return settings
     }
 
@@ -887,6 +892,7 @@ public struct AyuGramSettings: Codable, Equatable {
         self.onlineHistory = ((try container.decodeIfPresent(Int32.self, forKey: "onlineHistory")) ?? 0) != 0
         self.onlineHistorySelectedOnly = ((try container.decodeIfPresent(Int32.self, forKey: "onlineHistorySelectedOnly")) ?? 0) != 0
         self.onlineHistoryPeerIds = (try? container.decodeIfPresent([Int64].self, forKey: "onlineHistoryPeerIds")) ?? []
+        self.activityOnline = ((try container.decodeIfPresent(Int32.self, forKey: "activityOnline")) ?? 0) != 0
         self.saveViewedStories = ((try container.decodeIfPresent(Int32.self, forKey: "saveViewedStories")) ?? 0) != 0
         self.settingsIconBackgroundColor = ((try container.decodeIfPresent(Int32.self, forKey: "settingsIconBackgroundColor")) ?? 0x1C1C1E) & 0xFFFFFF
         self.settingsIconGlyphColor = ((try container.decodeIfPresent(Int32.self, forKey: "settingsIconGlyphColor")) ?? 0xFFFFFF) & 0xFFFFFF
@@ -1028,6 +1034,7 @@ public struct AyuGramSettings: Codable, Equatable {
         try container.encode((self.onlineHistory ? 1 : 0) as Int32, forKey: "onlineHistory")
         try container.encode((self.onlineHistorySelectedOnly ? 1 : 0) as Int32, forKey: "onlineHistorySelectedOnly")
         try container.encode(self.onlineHistoryPeerIds, forKey: "onlineHistoryPeerIds")
+        try container.encode((self.activityOnline ? 1 : 0) as Int32, forKey: "activityOnline")
         try container.encode((self.saveViewedStories ? 1 : 0) as Int32, forKey: "saveViewedStories")
         try container.encode(self.settingsIconBackgroundColor, forKey: "settingsIconBackgroundColor")
         try container.encode(self.settingsIconGlyphColor, forKey: "settingsIconGlyphColor")
@@ -1177,6 +1184,21 @@ public var ayuGramSettingsCurrent: AyuGramSettings {
     ayuGramSettingsStateLock.lock()
     defer { ayuGramSettingsStateLock.unlock() }
     return shadowDisguiseMasked(ayuGramSettingsStateValue)
+}
+
+/// How long a user who hides their last seen shows as online after their last
+/// seen activity, for the visible account's UI (`ShadowActivityOnline`).
+public func shadowActivityOnlineWindow() -> Int32 {
+    ayuGramSettingsStateLock.lock()
+    let enabled = ayuGramSettingsStateValue.activityOnline
+    ayuGramSettingsStateLock.unlock()
+    return ShadowActivityOnline.window(enabled: enabled && !ShadowDisguise.shared.isFull)
+}
+
+/// The chat list's online dot ignores last seen activity upstream (it passes 0);
+/// with «В сети по активности» on it keeps it.
+public func shadowChatListLastActivity(_ lastActivity: Int32) -> Int32 {
+    return shadowActivityOnlineWindow() > ShadowActivityOnline.stockWindow ? lastActivity : 0
 }
 
 /// Returns this account's last known settings without opening a transaction.

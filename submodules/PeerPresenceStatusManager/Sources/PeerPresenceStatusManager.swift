@@ -22,7 +22,7 @@ private func suggestedUserPresenceStringRefreshTimeout(_ presence: EnginePeer.Pr
             }
         }
     case .recently:
-        let activeUntil = presence.lastActivity + 30
+        let activeUntil = presence.lastActivity + shadowActivityOnlineWindow() // Shadow: «В сети по активности» (was 30)
         if activeUntil >= timestamp {
             return Double(activeUntil - timestamp + 1)
         } else {

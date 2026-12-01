@@ -842,6 +842,23 @@ UI-проекция настроек выбирается в `TelegramRootContro
   показывает её всегда; второй строкой «не прослушано» / «не просмотрено»
   (`shadowUnplayedSuffix`). В группах правило Telegram (там считаются прослушавшие).
 
+## 5o. В сети по активности (2.4.0)
+
+- `AyuGramSettings.activityOnline` (выкл по умолчанию), экран «Сохранение»,
+  секция ИСТОРИЯ «В СЕТИ», строка 41, ссылка `shadow://spy/activity-online`.
+- Апстрим уже хранит `TelegramUserPresence.lastActivity` (входящее сообщение
+  автора, прочтение твоего сообщения: `StateReplayPrepass`, `applyReadOutbox`)
+  и для статуса «недавно» показывает «в сети» 30 с (`PresenceStrings.swift`,
+  `PeerPresenceStatusManager`). Список чатов при этом **обнуляет** активность
+  (`lastActivity: 0` в `ChatListItem.swift`), поэтому точки там не было вовсе.
+- С тумблером: окно 5 мин (`ShadowActivityOnline.window`, читается через
+  `shadowActivityOnlineWindow()` видимого аккаунта, в полной маскировке — 30 с),
+  список чатов берёт настоящую активность (`shadowChatListLastActivity`, три
+  места), «печатает/записывает» тоже активность (`StateReplay+Typing.swift`),
+  отложенные сообщения (`.WasScheduled`) — нет. Таймер строки
+  (`PeerPresenceStatusManager`) гасит точку по истечении окна.
+- Контракт: `Tests/ShadowSettings/test_activity_online_contracts.py`.
+
 ## 5a. Замки чатов и второе пространство
 
 - Замки: `ShadowChatLock.swift` (хранилище), `TelegramUI/Sources/ShadowChatLockUI.swift`
