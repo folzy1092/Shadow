@@ -53,7 +53,7 @@ public struct ShadowSettingsDocument: Codable, Equatable {
     public static let integerKeys: Set<String> = [
         "mediaAutoCleanInterval", "attachmentSizeLimit", "editHistoryRetention", "bottomBarScrollMode", "ghostAccountMode",
         "screenshotBackground", "screenshotCustomColorARGB",
-        "settingsIconBackgroundColor", "settingsIconGlyphColor", "voiceTimeFormat", "replyTimecodeMode", "feedPosition", "businessBotPinnedLayout", "paperclipPrankSeconds", "paperclipPrankSendSeconds", "silentSendMode", "silentSendFrom", "silentSendTo", "mediaSendQuality"
+        "settingsIconBackgroundColor", "settingsIconGlyphColor", "voiceTimeFormat", "replyTimecodeMode", "feedPosition", "businessBotPinnedLayout", "paperclipPrankSeconds", "paperclipPrankSendSeconds", "silentSendMode", "silentSendFrom", "silentSendTo", "mediaSendQuality", "activityOnlineDuration"
     ]
     private static let ageIntervals: Set<Int64> = [0, 86400, 259200, 604800, 1209600, 2592000, 7776000, 15552000, 31536000]
     private static let sizeLimits: Set<Int64> = [0, 314572800, 1073741824, 2147483648, 5368709120, 6442450944, 12884901888]
@@ -123,6 +123,8 @@ public struct ShadowSettingsDocument: Codable, Equatable {
             case let .integer(number) where key == "attachmentSizeLimit" && sizeLimits.contains(number): break
             // ShadowEditHistoryRetention choices: like deleted, never, 1 day … 1 year.
             case let .integer(number) where key == "editHistoryRetention" && (0...9).contains(number): break
+            // ShadowActivityOnline choices: 30 s, 1, 2, 5 min.
+            case let .integer(number) where key == "activityOnlineDuration" && (0...3).contains(number): break
             case let .integer(number) where key == "bottomBarScrollMode" && (0...3).contains(number): break
             // ShadowVoiceTime formats.
             case let .integer(number) where key == "voiceTimeFormat" && (0...5).contains(number): break

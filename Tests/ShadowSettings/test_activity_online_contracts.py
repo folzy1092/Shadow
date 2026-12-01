@@ -16,6 +16,10 @@ class ActivityOnlineContracts(unittest.TestCase):
             self.assertNotIn("presence.lastActivity + 30", source, path)
             self.assertIn("presence.lastActivity + shadowActivityOnlineWindow()", source, path)
 
+    def test_chat_list_follows_the_toggle_not_the_window(self):
+        settings = read("submodules/TelegramCore/Sources/AyuGram/AyuGramSettings.swift")
+        self.assertIn("return shadowActivityOnlineEnabled() ? lastActivity : 0", settings)
+
     def test_chat_list_keeps_last_activity_for_the_dot(self):
         source = read("submodules/ChatListUI/Sources/Node/ChatListItem.swift")
         self.assertEqual(source.count("shadowChatListLastActivity("), 3)
@@ -30,7 +34,15 @@ class ActivityOnlineContracts(unittest.TestCase):
         self.assertIn('"activityOnline"', read("submodules/TelegramCore/Sources/AyuGram/ShadowSettingsDocument.swift"))
         self.assertIn('slug: "activity-online", entryId: 41', read("submodules/TelegramCore/Sources/AyuGram/ShadowSettingLinks.swift"))
         self.assertIn('entryId: 41, title: "В сети по активности"', read("submodules/SettingsUI/Sources/ShadowSettingsSearchIndex.swift"))
+        self.assertIn('slug: "activity-online-duration", entryId: 42, key: "activityOnlineDuration"', read("submodules/TelegramCore/Sources/AyuGram/ShadowSettingLinks.swift"))
+        self.assertIn('"activityOnlineDuration": \\.activityOnlineDuration', read("submodules/TelegramCore/Sources/AyuGram/ShadowSettingLinksApply.swift"))
+        self.assertIn('key == "activityOnlineDuration" && (0...3).contains(number)', read("submodules/TelegramCore/Sources/AyuGram/ShadowSettingsDocument.swift"))
+        transfer = read("submodules/TelegramCore/Sources/AyuGram/ShadowSettingsTransfer.swift")
+        self.assertIn('values["activityOnlineDuration"] = .integer(Int64(settings.activityOnlineDuration))', transfer)
+        self.assertIn('case "activityOnlineDuration": updated.activityOnlineDuration = ShadowActivityOnline.normalized(', transfer)
         controller = read("submodules/SettingsUI/Sources/AyuGramSettingsController.swift")
+        self.assertIn("case .activityOnlineDuration: return 42", controller)
+        self.assertIn("s.activityOnlineDuration = choice", controller)
         self.assertIn("case .activityOnline: return 41", controller)
         self.assertIn("entries.append(.activityOnline(settings.activityOnline))", controller)
 

@@ -93,6 +93,9 @@ struct DocumentTests {
         check(translation.settings["localChatTranslation"] == .bool(false), "Local chat translation toggle is portable")
         let activityOnline = try ShadowSettingsDocument.decode(ShadowSettingsDocument(settings: ["activityOnline": .bool(true)]).encoded())
         check(activityOnline.settings["activityOnline"] == .bool(true), "Activity online toggle is portable")
+        expectFailure("Activity online duration out of range") { _ = try ShadowSettingsDocument.decode(fixture("{\"activityOnlineDuration\":4}")) }
+        let activityDuration = try ShadowSettingsDocument.decode(fixture("{\"activityOnlineDuration\":3}"))
+        check(activityDuration.settings["activityOnlineDuration"] == .integer(3), "Activity online duration is transferable")
         let imitation = try ShadowSettingsDocument.decode(ShadowSettingsDocument(settings: ["paperclipMenu": .bool(false)]).encoded())
         check(imitation.settings["paperclipMenu"] == .bool(false), "Activity imitation toggle is portable")
         // 2.0.0: formatting panel and translation pairs.

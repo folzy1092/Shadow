@@ -851,8 +851,14 @@ UI-проекция настроек выбирается в `TelegramRootContro
   и для статуса «недавно» показывает «в сети» 30 с (`PresenceStrings.swift`,
   `PeerPresenceStatusManager`). Список чатов при этом **обнуляет** активность
   (`lastActivity: 0` в `ChatListItem.swift`), поэтому точки там не было вовсе.
-- С тумблером: окно 5 мин (`ShadowActivityOnline.window`, читается через
-  `shadowActivityOnlineWindow()` видимого аккаунта, в полной маскировке — 30 с),
+- С тумблером: окно на выбор 30 с / 1 / 2 / 5 мин (`activityOnlineDuration` —
+  номер варианта, по умолчанию 1 мин; строка 42, ссылка
+  `shadow://spy/activity-online-duration?value=N`, с 2.4.1;
+  `ShadowActivityOnline.window`, читается через `shadowActivityOnlineWindow()`
+  видимого аккаунта, в полной маскировке — 30 с). Настоящий онлайн при
+  скрытом времени захода сервер не присылает, поэтому хвост после сигнала —
+  догадка, короткая по умолчанию. Точка в списке чатов зависит от самого
+  тумблера (`shadowActivityOnlineEnabled`), а не от длины окна,
   список чатов берёт настоящую активность (`shadowChatListLastActivity`, три
   места), «печатает/записывает» тоже активность (`StateReplay+Typing.swift`),
   отложенные сообщения (`.WasScheduled`) — нет. Таймер строки

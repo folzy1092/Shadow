@@ -33,7 +33,8 @@ extension ShadowSettingsTransfer {
         "businessBotPinnedLayout": \.businessBotPinnedLayout,
         "silentSendMode": \.silentSendMode,
         "mediaSendQuality": \.mediaSendQuality,
-        "editHistoryRetention": \.editHistoryRetention
+        "editHistoryRetention": \.editHistoryRetention,
+        "activityOnlineDuration": \.activityOnlineDuration
     ]
 
     public static func intValue(_ key: String, in settings: AyuGramSettings) -> Int32? {

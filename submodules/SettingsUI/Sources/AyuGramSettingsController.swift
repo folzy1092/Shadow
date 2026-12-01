@@ -2197,6 +2197,7 @@ private final class AyuSpyArguments {
     var selectEditHistoryRetention: () -> Void = {}
     var updateOnlineHistory: (Bool) -> Void = { _ in }
     var updateActivityOnline: (Bool) -> Void = { _ in }
+    var selectActivityOnlineDuration: () -> Void = { }
     var updateSaveViewedStories: (Bool) -> Void = { _ in }
     var openSavedStories: () -> Void = {}
     var updateSpyExcludeBots: (Bool) -> Void = { _ in }
@@ -2296,6 +2297,7 @@ private enum AyuSpyEntry: ItemListNodeEntry {
     case onlineHistorySelectedOnly(Bool)
     case onlineHistoryChats(Int)
     case activityOnline(Bool)
+    case activityOnlineDuration(Int32)
     case onlineHistoryFooter
 
     case storiesHeader
@@ -2317,7 +2319,7 @@ private enum AyuSpyEntry: ItemListNodeEntry {
             return AyuSpySection.storyPrompt.rawValue
         case .savedMediaHeader, .saveDestructingMedia, .saveAllIncomingMedia, .attachmentSizeLimit, .attachmentAge, .editHistoryRetention, .keepPinned, .keepChannels, .keepBots, .forkStorage, .savedMediaFooter:
             return AyuSpySection.savedMedia.rawValue
-        case .onlineHistoryHeader, .onlineHistory, .onlineHistorySelectedOnly, .onlineHistoryChats, .activityOnline, .onlineHistoryFooter:
+        case .onlineHistoryHeader, .onlineHistory, .onlineHistorySelectedOnly, .onlineHistoryChats, .activityOnline, .activityOnlineDuration, .onlineHistoryFooter:
             return AyuSpySection.onlineHistory.rawValue
         case .storiesHeader, .saveViewedStories, .openSavedStories, .storiesFooter:
             return AyuSpySection.stories.rawValue
@@ -2368,6 +2370,7 @@ private enum AyuSpyEntry: ItemListNodeEntry {
         case .onlineHistoryChats: return 39
         case .editHistoryRetention: return 40
         case .activityOnline: return 41
+        case .activityOnlineDuration: return 42
         }
     }
 
@@ -2380,6 +2383,7 @@ private enum AyuSpyEntry: ItemListNodeEntry {
         case .onlineHistorySelectedOnly: return 26.1
         case .onlineHistoryChats: return 26.2
         case .activityOnline: return 26.3
+        case .activityOnlineDuration: return 26.4
         case .editHistoryRetention: return 19.1
         default: return Double(self.stableId)
         }
@@ -2427,8 +2431,12 @@ private enum AyuSpyEntry: ItemListNodeEntry {
             return ItemListSwitchItem(presentationData: presentationData, title: "В сети по активности", value: value, sectionId: self.section, style: .blocks, updated: { value in
                 arguments.updateActivityOnline(value)
             })
+        case let .activityOnlineDuration(value):
+            return ItemListDisclosureItem(presentationData: presentationData, title: "Сколько держать «в сети»", label: ShadowActivityOnline.title(value), sectionId: self.section, style: .blocks, action: {
+                arguments.selectActivityOnlineDuration()
+            })
         case .onlineHistoryFooter:
-            return ItemListTextItem(presentationData: presentationData, text: .plain("Shadow запоминает входы и выходы контактов из обновлений статуса, которые Telegram и так присылает, и хранит их 30 дней только на этом устройстве. Смотреть — в профиле контакта: «История в сети». Если контакт скрыл время захода, записываются только моменты, когда приложение видело его онлайн.\n\n«Только выбранные чаты» — записывать не всех контактов, а только людей из списка «Выбранные чаты»; их можно выбрать и не из контактов.\n\n«В сети по активности» — у того, кто скрыл время захода («был(а) недавно»), загорается «в сети» и зелёная точка в списке чатов на 5 минут после того, как он пишет вам или в общем чате, читает ваше сообщение, печатает или записывает голосовое. Без переключателя Telegram показывает это 30 секунд и только в шапке чата. Отложенные сообщения не считаются."), sectionId: self.section)
+            return ItemListTextItem(presentationData: presentationData, text: .plain("Shadow запоминает входы и выходы контактов из обновлений статуса, которые Telegram и так присылает, и хранит их 30 дней только на этом устройстве. Смотреть — в профиле контакта: «История в сети». Если контакт скрыл время захода, записываются только моменты, когда приложение видело его онлайн.\n\n«Только выбранные чаты» — записывать не всех контактов, а только людей из списка «Выбранные чаты»; их можно выбрать и не из контактов.\n\n«В сети по активности» — у того, кто скрыл время захода («был(а) недавно»), загорается «в сети» и зелёная точка в списке чатов, когда он пишет вам или в общем чате, читает ваше сообщение, печатает или записывает голосовое. Настоящий онлайн таких людей Telegram не присылает, поэтому после последнего действия точка держится выбранное время; пока человек печатает или записывает, она не гаснет. Без переключателя Telegram показывает это 30 секунд и только в шапке чата. Отложенные сообщения не считаются."), sectionId: self.section)
         case .deletedHeader:
             return ItemListSectionHeaderItem(presentationData: presentationData, text: "УДАЛЁННЫЕ СООБЩЕНИЯ", sectionId: self.section)
         case let .keepDeleted(value):
@@ -2587,6 +2595,9 @@ private func ayuSpyEntries(settings: AyuGramSettings) -> [AyuSpyEntry] {
         }
     }
     entries.append(.activityOnline(settings.activityOnline))
+    if settings.activityOnline {
+        entries.append(.activityOnlineDuration(settings.activityOnlineDuration))
+    }
     entries.append(.onlineHistoryFooter)
 
     entries.append(.storiesHeader)
@@ -2709,6 +2720,26 @@ func ayuSpyController(context: AccountContext, focus: ShadowSettingsSearchItem? 
     }
     arguments.updateActivityOnline = { value in
         ayuUpdateSettings(context: context) { var s = $0; s.activityOnline = value; return s }
+    }
+    arguments.selectActivityOnlineDuration = {
+        let presentationData = context.sharedContext.currentPresentationData.with { $0 }
+        let actionSheet = ActionSheetController(presentationData: presentationData)
+        var items: [ActionSheetItem] = []
+        for choice in ShadowActivityOnline.choices {
+            items.append(ActionSheetButtonItem(title: ShadowActivityOnline.title(choice), action: { [weak actionSheet] in
+                actionSheet?.dismissAnimated()
+                ayuUpdateSettings(context: context) { var s = $0; s.activityOnlineDuration = choice; return s }
+            }))
+        }
+        actionSheet.setItemGroups([
+            ActionSheetItemGroup(items: items),
+            ActionSheetItemGroup(items: [
+                ActionSheetButtonItem(title: presentationData.strings.Common_Cancel, color: .accent, font: .bold, action: { [weak actionSheet] in
+                    actionSheet?.dismissAnimated()
+                })
+            ])
+        ])
+        presentControllerImpl?(actionSheet, nil)
     }
     arguments.updateSaveViewedStories = { value in
         ayuUpdateSettings(context: context) { var s = $0; s.saveViewedStories = value; return s }

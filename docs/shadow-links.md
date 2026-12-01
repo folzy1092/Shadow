@@ -109,6 +109,7 @@
 | `shadow://spy/online-history-selected` | История в сети: только выбранные чаты |
 | `shadow://spy/online-history-chats` | История в сети: выбранные чаты (только открыть) |
 | `shadow://spy/activity-online` | В сети по активности (с 2.4.0) |
+| `shadow://spy/activity-online-duration?value=N` | В сети по активности: сколько держать (0 — 30 с, 1 — 1 мин, 2 — 2 мин, 3 — 5 мин; с 2.4.1) |
 | `shadow://spy/save-stories` | Сохранять просмотренные истории |
 
 **Кастомизация**
