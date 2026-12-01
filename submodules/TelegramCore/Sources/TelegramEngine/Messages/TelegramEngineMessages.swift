@@ -1380,7 +1380,7 @@ public extension TelegramEngine {
                         // asked (mentions read under Ghost Mode stay unread there).
                         for groupId in [PeerGroupId.root, Namespaces.PeerGroup.archive] {
                             for peerId in transaction.chatListGetAllPeerIds(groupId: groupId) where peerId.namespace != Namespaces.Peer.SecretChat {
-                                guard let summary = transaction.getMessageTagSummary(peerId: peerId, threadId: nil, tagMask: .unseenPersonalMessage, namespace: Namespaces.Message.Cloud, customTag: nil), summary.count > 0, let inputPeer = transaction.getPeer(peerId).flatMap(apiInputPeer) else {
+                                guard shadowUnseenMentionCount(transaction: transaction, peerId: peerId) > 0, let inputPeer = transaction.getPeer(peerId).flatMap(apiInputPeer) else {
                                     continue
                                 }
                                 let _ = account.network.request(Api.functions.messages.readMentions(flags: 0, peer: inputPeer, topMsgId: nil)).start()

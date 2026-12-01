@@ -233,3 +233,39 @@ func markAllReactionsAndPollVotesSeenInteractively(transaction: Transaction, pee
 
     return ids
 }
+
+// Shadow: the chat's unseen mentions («@») as the counter index holds them (13.5 replaced the unseen mention tag). A
+// mention read under Ghost Mode stays unread on the server, so its count comes back with the dialog.
+func shadowUnseenMentionCount(transaction: Transaction, peerId: PeerId) -> Int32 {
+    return transaction.getMessageCounterStats(MessageCounterKey(peerId: peerId, threadId: nil, kind: .mention))?.count ?? 0
+}
+
+// Shadow: «Прочитать» clearing a chat's «@» on this device only, no request (Ghost Mode keeps reads off the server):
+// its stored mentions consumed, as `markAllMentionsSeenInteractively` does, and its mention keys (the chat's and its
+// threads') zeroed and confirmed, so the counter confirmations do not ask the server back for a count it still has.
+// The next count the server writes for the chat replaces it, as the tag summary's did. Returns whether there was one.
+@discardableResult
+func shadowMarkAllMentionsSeenLocally(transaction: Transaction, peerId: PeerId) -> Bool {
+    guard shadowUnseenMentionCount(transaction: transaction, peerId: peerId) > 0 else {
+        return false
+    }
+    let ids = messageCounterReadAllStoredIds(transaction: transaction, peerId: peerId, threadId: nil, kind: .mention)
+    for id in ids {
+        transaction.updateMessage(id, update: { currentMessage in
+            let storeForwardInfo = currentMessage.forwardInfo.flatMap(StoreMessageForwardInfo.init)
+            var attributes = currentMessage.attributes
+            for i in 0 ..< attributes.count {
+                if let attribute = attributes[i] as? ConsumablePersonalMentionMessageAttribute {
+                    attributes[i] = ConsumablePersonalMentionMessageAttribute(consumed: true, pending: attribute.pending)
+                    break
+                }
+            }
+            return .update(StoreMessage(id: currentMessage.id, customStableId: nil, globallyUniqueId: currentMessage.globallyUniqueId, groupingKey: currentMessage.groupingKey, threadId: currentMessage.threadId, timestamp: currentMessage.timestamp, flags: StoreMessageFlags(currentMessage.flags), tags: currentMessage.tags, globalTags: currentMessage.globalTags, localTags: currentMessage.localTags, forwardInfo: storeForwardInfo, authorId: currentMessage.author?.id, text: currentMessage.text, attributes: attributes, media: currentMessage.media))
+        })
+    }
+    for key in transaction.getMessageCounterKeys(peerId: peerId) where key.kind == .mention {
+        transaction.resetMessageCounter(key, holeUpperBound: 0, count: 0, confirmed: true, answerMessageIds: [])
+    }
+    return true
+}
+

@@ -350,9 +350,8 @@ func _internal_togglePeerUnreadMarkInteractively(transaction: Transaction, netwo
         // under Ghost Mode, so the server still counts it) is unread too, so
         // «Прочитать» clears the «@».
         if !hasUnread {
-            let unseenSummary = transaction.getMessageTagSummary(peerId: peerId, threadId: nil, tagMask: .unseenPersonalMessage, namespace: Namespaces.Message.Cloud, customTag: nil)
-            let actionSummary = transaction.getPendingMessageActionsSummary(peerId: peerId, type: PendingMessageActionType.consumeUnseenPersonalMessage, namespace: Namespaces.Message.Cloud)
-            if (unseenSummary?.count ?? 0) - (actionSummary ?? 0) > 0 {
+            // 13.5: mentions are counted by the counter index, where a pending read no longer counts.
+            if shadowUnseenMentionCount(transaction: transaction, peerId: peerId) > 0 {
                 hasUnread = true
             }
         }
@@ -425,28 +424,10 @@ public func clearPeerUnseenReactionsAndPollVotesInteractively(account: Account, 
 // A mention read under Ghost Mode stays unread on the server and its counter
 // comes back with the dialog, while the message itself is already consumed
 // here, so nothing in the chat clears it. Returns whether there was one.
+// 13.5: on the counter index (`shadowMarkAllMentionsSeenLocally`).
 @discardableResult
 func _internal_shadowClearMentionsLocally(transaction: Transaction, peerId: PeerId) -> Bool {
-    guard let summary = transaction.getMessageTagSummary(peerId: peerId, threadId: nil, tagMask: .unseenPersonalMessage, namespace: Namespaces.Message.Cloud, customTag: nil), summary.count > 0 else {
-        return false
-    }
-    for index in transaction.getMessageIndicesWithTag(peerId: peerId, threadId: nil, namespace: Namespaces.Message.Cloud, tag: .unseenPersonalMessage) {
-        transaction.updateMessage(index.id, update: { currentMessage in
-            let storeForwardInfo = currentMessage.forwardInfo.flatMap(StoreMessageForwardInfo.init)
-            var attributes = currentMessage.attributes
-            for i in 0 ..< attributes.count {
-                if let attribute = attributes[i] as? ConsumablePersonalMentionMessageAttribute {
-                    attributes[i] = ConsumablePersonalMentionMessageAttribute(consumed: true, pending: attribute.pending)
-                    break
-                }
-            }
-            var tags = currentMessage.tags
-            tags.remove(.unseenPersonalMessage)
-            return .update(StoreMessage(id: currentMessage.id, customStableId: nil, globallyUniqueId: currentMessage.globallyUniqueId, groupingKey: currentMessage.groupingKey, threadId: currentMessage.threadId, timestamp: currentMessage.timestamp, flags: StoreMessageFlags(currentMessage.flags), tags: tags, globalTags: currentMessage.globalTags, localTags: currentMessage.localTags, forwardInfo: storeForwardInfo, authorId: currentMessage.author?.id, text: currentMessage.text, attributes: attributes, media: currentMessage.media))
-        })
-    }
-    transaction.replaceMessageTagSummary(peerId: peerId, threadId: nil, tagMask: .unseenPersonalMessage, namespace: Namespaces.Message.Cloud, customTag: nil, count: 0, maxId: summary.range.maxId)
-    return true
+    return shadowMarkAllMentionsSeenLocally(transaction: transaction, peerId: peerId)
 }
 
 func _internal_markAllChatsAsReadInteractively(transaction: Transaction, network: Network, viewTracker: AccountViewTracker, groupId: PeerGroupId, filterPredicate: ChatListFilterPredicate?) {
@@ -460,7 +441,7 @@ func _internal_markAllChatsAsReadInteractively(transaction: Transaction, network
         guard peer.id.namespace != Namespaces.Peer.SecretChat else {
             return false
         }
-        return (transaction.getMessageTagSummary(peerId: peer.id, threadId: nil, tagMask: .unseenPersonalMessage, namespace: Namespaces.Message.Cloud, customTag: nil)?.count ?? 0) > 0
+        return shadowUnseenMentionCount(transaction: transaction, peerId: peer.id) > 0
     }, stopOnFirstMatch: false, requireUnread: false)
     for peerId in mentionPeerIds {
         viewTracker.updateMarkAllMentionsSeen(peerId: peerId, threadId: nil)

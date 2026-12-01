@@ -1144,6 +1144,11 @@ UI-проекция настроек выбирается в `TelegramRootContro
   роняют список). Контракт-тесты, которые читали переехавший код, обновлены
   (`PeerInfoData`, `ShareScreen`, порядок расшифровки, отклонённые папки — теперь
   апстримный `chatListFiltersKnownToServer`).
+- **Упоминания «@» — на индексе счётчиков.** 13.5 убрал тег `MessageTags.unseenPersonalMessage` (и теги
+  непросмотренных реакций и голосов): счётчики живут в `MessageCountersIndex` (`MessageCounterKey`, kind `.mention`).
+  Форковое «Прочитать» под Призраком (локальная очистка «@» без запроса) — `shadowMarkAllMentionsSeenLocally` и
+  `shadowUnseenMentionCount` в `State/MessageCounterReadAll.swift`: ключи обнуляются **подтверждёнными**, чтобы
+  подтверждения счётчиков не спросили сервер заново (там упоминание под Призраком ещё не прочитано).
 
 ## 7. Подводные камни
 
