@@ -1150,6 +1150,20 @@ UI-проекция настроек выбирается в `TelegramRootContro
   `shadowUnseenMentionCount` в `State/MessageCounterReadAll.swift`: ключи обнуляются **подтверждёнными**, чтобы
   подтверждения счётчиков не спросили сервер заново (там упоминание под Призраком ещё не прочитано).
 
+## 5s. Ускорение отправки медиа (2.6.0)
+
+- Тумблер `AyuGramSettings.mediaUploadAccelerator` («Ускорение отправки медиа», Кастомизация → Медиа и камера, строка 143,
+  `shadow://customization/upload-accelerator`), **выкл. по умолчанию**: выигрыш не измерен на устройстве (сессия была на
+  Linux). Выключен = числа Telegram. Решения — `ShadowUploadTuning.swift` (Foundation, тест `UploadTuningTests.swift`):
+  часть 256 КБ вместо 16 КБ у готовых файлов ≤ 10 МБ, 8 частей на файл вместо 3, до 3 файлов **одного альбома** сразу
+  (`PendingMessageManager.canBeginUploadingMessage` + `continue loop` в `updateWaitingUploads`; отдельные сообщения
+  по-прежнему по порядку). Загрузчик спрашивает тумблер аккаунта через `currentAyuGramSettings(mediaBox:)`, ускоряются
+  только загрузки чата (`shadowAccelerate: true` у `MessageMediaPreuploadManager` и фото в `PendingMessageUploadedContent`).
+- Потолок один на аккаунт: `MultiplexedRequestManager` `.main` = 3 запроса × 4 воркера = 12 на все загрузки **и скачивания**,
+  поэтому «больше частей» упирается в него; поднимать его без замера нельзя (это новые соединения к ДЦ).
+- Логи всегда пишутся (тег `ShadowUpload`, по строке на файл и на сообщение), нужны для проверки. Разбор, таблица времени и
+  как читать лог: `docs/media-upload-accelerator.md`.
+
 ## 7. Подводные камни
 
 - Удалённый конфиг значков: `GitConfig.swift` (raw.githubusercontent.com/folzy1092/tgfork).

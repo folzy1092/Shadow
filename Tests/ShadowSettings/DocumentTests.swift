@@ -108,6 +108,8 @@ struct DocumentTests {
         // 2.3.1: the gallery camera tile's 13.2 camera.
         let newCamera = try ShadowSettingsDocument.decode(ShadowSettingsDocument(settings: ["cameraTileNewCamera": .bool(true), "cameraTileCompact": .bool(true)]).encoded())
         check(newCamera.settings["cameraTileNewCamera"] == .bool(true) && newCamera.settings["cameraTileCompact"] == .bool(true), "Camera tile toggles are portable")
+        let uploadAccelerator = try ShadowSettingsDocument.decode(ShadowSettingsDocument(settings: ["mediaUploadAccelerator": .bool(true)]).encoded())
+        check(uploadAccelerator.settings["mediaUploadAccelerator"] == .bool(true), "Upload accelerator toggle is portable")
         let quality = try ShadowSettingsDocument.decode(ShadowSettingsDocument(settings: ["mediaSendQuality": .integer(2)]).encoded())
         check(quality.settings["mediaSendQuality"] == .integer(2), "Media send quality is portable")
         expectFailure("Unsupported media send quality") { _ = try ShadowSettingsDocument(settings: ["mediaSendQuality": .integer(3)]) }

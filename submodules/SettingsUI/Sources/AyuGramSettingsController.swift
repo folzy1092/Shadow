@@ -1050,6 +1050,7 @@ private enum AyuCustomizationEntry: ItemListNodeEntry {
     case cameraTileLivePreview(Bool)
     case cameraTileCompact(Bool)
     case cameraTileNewCamera(Bool)
+    case mediaUploadAccelerator(Bool)
     case mediaFooter
 
     case customRoundVideosHeader
@@ -1096,7 +1097,7 @@ private enum AyuCustomizationEntry: ItemListNodeEntry {
             return AyuCustomizationSection.bottomBar.rawValue
         case .profilesHeader, .showProfileId, .showProfileDC, .showRegistrationDate, .showChatStreak, .hideOwnPhoneNumber, .profilesFooter:
             return AyuCustomizationSection.profiles.rawValue
-        case .mediaHeader, .roundVideoBackCamera, .showCameraTile, .cameraTileLivePreview, .cameraTileCompact, .cameraTileNewCamera, .localVoiceTranscription, .voiceTimeFormat, .voiceTimeRoundVideos, .voiceTimeInPlayer, .replyTimecode, .replyTimecodeMode, .chatVoiceSpeed, .chatVoiceSpeedList, .mediaSendQuality, .mediaFooter:
+        case .mediaHeader, .roundVideoBackCamera, .showCameraTile, .cameraTileLivePreview, .cameraTileCompact, .cameraTileNewCamera, .mediaUploadAccelerator, .localVoiceTranscription, .voiceTimeFormat, .voiceTimeRoundVideos, .voiceTimeInPlayer, .replyTimecode, .replyTimecodeMode, .chatVoiceSpeed, .chatVoiceSpeedList, .mediaSendQuality, .mediaFooter:
             return AyuCustomizationSection.media.rawValue
         case .customRoundVideosHeader, .customVideoMessageSpeed, .customRoundVideosFooter:
             return AyuCustomizationSection.customRoundVideos.rawValue
@@ -1192,6 +1193,7 @@ private enum AyuCustomizationEntry: ItemListNodeEntry {
         case .cameraTileLivePreview: return 28
         case .cameraTileCompact: return 115
         case .cameraTileNewCamera: return 142
+        case .mediaUploadAccelerator: return 143
         case .mediaFooter: return 29
         case .customRoundVideosHeader: return 96
         case .customVideoMessageSpeed: return 97
@@ -1263,6 +1265,7 @@ private enum AyuCustomizationEntry: ItemListNodeEntry {
         case .chatVoiceSpeed: return (28, 9)
         case .chatVoiceSpeedList: return (28, 10)
         case .mediaSendQuality: return (28, 11)
+        case .mediaUploadAccelerator: return (28, 12)
         // After the media section (mediaFooter = 29), in display order.
         case .customRoundVideosHeader: return (29, 1)
         case .customVideoMessageSpeed: return (29, 2)
@@ -1561,8 +1564,12 @@ private enum AyuCustomizationEntry: ItemListNodeEntry {
             return ItemListSwitchItem(presentationData: presentationData, title: "Новая камера в галерее", value: value, sectionId: self.section, style: .blocks, updated: { value in
                 arguments.updateSetting { $0.cameraTileNewCamera = value }
             })
+        case let .mediaUploadAccelerator(value):
+            return ItemListSwitchItem(presentationData: presentationData, title: "Ускорение отправки медиа", value: value, sectionId: self.section, style: .blocks, updated: { value in
+                arguments.updateSetting { $0.mediaUploadAccelerator = value }
+            })
         case .mediaFooter:
-            return ItemListTextItem(presentationData: presentationData, text: .plain("Начинать запись видеосообщений («кружков») с задней камеры. Во время записи можно переключиться на фронтальную. «Камера в галерее» показывает плитку камеры первой ячейкой в галерее вложений. «Живой предпросмотр камеры» запускает в этой плитке видео с камеры вживую вместо статичной иконки. «Компактная плитка камеры» занимает одну ячейку вместо двух — в первом ряду видно больше медиа. «Новая камера в галерее» открывает из плитки камеру Telegram 13.2; выключено — прежняя камера, как до 2.3.0. «Расшифровка голосовых на устройстве» без Premium распознаёт речь прямо на телефоне — аудио никуда не отправляется. «Время на голосовых» меняет время под голосовым во время прослушивания: сколько осталось (как в Telegram), сколько прошло, «прошло / всего», «-осталось / всего» или процент; пока голосовое не играет, видна его длина. «Также на кружках» применяет тот же формат к видеосообщениям, «Время в верхнем плеере» добавляет его в полоску плеера над чатом. «Тайм-код в ответах»: ответ текстом на недослушанное голосовое или кружок начинается с момента, где вы остановились, например «0:53 текст»; собеседник нажимает на 0:53 и слушает с этого места. Режим «Спрашивать» показывает окно при отправке, ответ в нём можно запомнить для чата на 30 минут. «Своя скорость для чатов»: кнопка скорости в полоске плеера меняет скорость голосовых только того чата, откуда играет голосовое, общая скорость остаётся прежней. «Качество фото»: «Всегда HD» открывает галерею сразу в HD, «Без сжатия» отправляет фото и видео файлом (кроме спойлеров, платных и секретных чатов)."), sectionId: self.section)
+            return ItemListTextItem(presentationData: presentationData, text: .plain("Начинать запись видеосообщений («кружков») с задней камеры. Во время записи можно переключиться на фронтальную. «Камера в галерее» показывает плитку камеры первой ячейкой в галерее вложений. «Живой предпросмотр камеры» запускает в этой плитке видео с камеры вживую вместо статичной иконки. «Компактная плитка камеры» занимает одну ячейку вместо двух — в первом ряду видно больше медиа. «Новая камера в галерее» открывает из плитки камеру Telegram 13.2; выключено — прежняя камера, как до 2.3.0. «Расшифровка голосовых на устройстве» без Premium распознаёт речь прямо на телефоне — аудио никуда не отправляется. «Время на голосовых» меняет время под голосовым во время прослушивания: сколько осталось (как в Telegram), сколько прошло, «прошло / всего», «-осталось / всего» или процент; пока голосовое не играет, видна его длина. «Также на кружках» применяет тот же формат к видеосообщениям, «Время в верхнем плеере» добавляет его в полоску плеера над чатом. «Тайм-код в ответах»: ответ текстом на недослушанное голосовое или кружок начинается с момента, где вы остановились, например «0:53 текст»; собеседник нажимает на 0:53 и слушает с этого места. Режим «Спрашивать» показывает окно при отправке, ответ в нём можно запомнить для чата на 30 минут. «Своя скорость для чатов»: кнопка скорости в полоске плеера меняет скорость голосовых только того чата, откуда играет голосовое, общая скорость остаётся прежней. «Качество фото»: «Всегда HD» открывает галерею сразу в HD, «Без сжатия» отправляет фото и видео файлом (кроме спойлеров, платных и секретных чатов). «Ускорение отправки медиа» грузит файлы крупными частями, в несколько потоков, а файлы альбома — по нескольку сразу (и видео следующего файла сжимается, пока грузится предыдущий). Выключено — отправка как в Telegram. Если что-то идёт не так, выключите."), sectionId: self.section)
         case .customRoundVideosHeader:
             return ItemListSectionHeaderItem(presentationData: presentationData, text: "КАСТОМНЫЕ КРУЖКИ", sectionId: self.section)
         case let .customVideoMessageSpeed(value):
@@ -1740,6 +1747,7 @@ private func ayuCustomizationEntries(settings: AyuGramSettings, chatVoiceSpeedCo
         entries.append(.chatVoiceSpeedList(chatVoiceSpeedCount))
     }
     entries.append(.mediaSendQuality(settings.mediaSendQuality))
+    entries.append(.mediaUploadAccelerator(settings.mediaUploadAccelerator))
     entries.append(.mediaFooter)
 
     entries.append(.customRoundVideosHeader)

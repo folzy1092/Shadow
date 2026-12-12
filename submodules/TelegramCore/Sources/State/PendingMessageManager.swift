@@ -73,6 +73,9 @@ private final class PendingMessageContext {
     var forcedReuploadOnce: Bool = false
     let postponeDisposable = MetaDisposable()
     var postponeSending = false
+    // Shadow: where an upload's time goes (log tag "ShadowUpload").
+    let shadowQueuedAt: CFAbsoluteTime = CFAbsoluteTimeGetCurrent()
+    var shadowUploadStartedAt: CFAbsoluteTime?
 }
 
 public enum PendingMessageFailureReason {
@@ -596,26 +599,57 @@ public final class PendingMessageManager {
         }
     }
     
-    private func canBeginUploadingMessage(id: MessageId, type: PendingMessageUploadedContentType) -> Bool {
+    private func canBeginUploadingMessage(id: MessageId, type: PendingMessageUploadedContentType, groupId: Int64?) -> Bool {
         assert(self.queue.isCurrent())
         
         if case .text = type {
             return true
         }
         
+        // Shadow: «Ускорение отправки медиа» lets the files of one album upload side by side
+        // (ShadowUploadTuning.canStartUpload); with the toggle off any earlier upload of the peer blocks, as before.
+        var uploadingInGroup = 0
+        var otherUploading = 0
         let messageIdsForPeer: [MessageId] = self.messageContexts.keys.filter({ $0.peerId == id.peerId }).sorted()
         for contextId in messageIdsForPeer {
             if contextId < id {
                 let context = self.messageContexts[contextId]!
-                if case .uploading = context.state {
-                    return false
+                if case let .uploading(contextGroupId) = context.state {
+                    if let groupId, contextGroupId == groupId {
+                        uploadingInGroup += 1
+                    } else {
+                        otherUploading += 1
+                    }
                 }
             } else {
                 break
             }
         }
-        
-        return true
+        if uploadingInGroup == 0 && otherUploading == 0 {
+            return true
+        }
+        let accelerated = currentAyuGramSettings(mediaBox: self.postbox.mediaBox).mediaUploadAccelerator
+        return ShadowUploadTuning.canStartUpload(accelerated: accelerated, isAlbumMember: groupId != nil, uploadingInGroup: uploadingInGroup, otherUploading: otherUploading)
+    }
+    
+    private func shadowNoteUploadStart(_ context: PendingMessageContext, id: MessageId, groupId: Int64?) {
+        let now = CFAbsoluteTimeGetCurrent()
+        context.shadowUploadStartedAt = now
+        var alsoUploading = 0
+        for (otherId, other) in self.messageContexts where otherId.peerId == id.peerId && otherId != id {
+            if case .uploading = other.state {
+                alsoUploading += 1
+            }
+        }
+        Logger.shared.log("ShadowUpload", "queue msg=\(id.id) album=\(groupId != nil) waitedInQueue=\(Int((now - context.shadowQueuedAt) * 1000.0))ms alsoUploading=\(alsoUploading)")
+    }
+    
+    private func shadowNoteUploadDone(_ context: PendingMessageContext, id: MessageId) {
+        guard let startedAt = context.shadowUploadStartedAt else {
+            return
+        }
+        context.shadowUploadStartedAt = nil
+        Logger.shared.log("ShadowUpload", "queue msg=\(id.id) convertAndUpload=\(Int((CFAbsoluteTimeGetCurrent() - startedAt) * 1000.0))ms sinceEnqueue=\(Int((CFAbsoluteTimeGetCurrent() - context.shadowQueuedAt) * 1000.0))ms")
     }
     
     private func beginSendingMessages(_ ids: [MessageId]) {
@@ -827,7 +861,7 @@ public final class PendingMessageManager {
                     if let paidStarsAttribute = message.paidStarsAttribute, paidStarsAttribute.postponeSending {
                         strongSelf.beginWaitingForPostponedMessageCommit(messageContext: messageContext, id: message.id)
                     }
-                    if strongSelf.canBeginUploadingMessage(id: message.id, type: type), !messageContext.postponeSending {
+                    if strongSelf.canBeginUploadingMessage(id: message.id, type: type, groupId: message.groupingKey), !messageContext.postponeSending {
                         strongSelf.beginUploadingMessage(messageContext: messageContext, id: message.id, threadId: message.threadId, groupId: message.groupingKey, uploadSignal: contentUploadSignal)
                     } else {
                         messageContext.state = .waitingForUploadToStart(groupId: message.groupingKey, upload: contentUploadSignal)
@@ -1095,6 +1129,7 @@ public final class PendingMessageManager {
 
     private func beginUploadingMessage(messageContext: PendingMessageContext, id: MessageId, threadId: Int64?, groupId: Int64?, uploadSignal: Signal<PendingMessageUploadedContentResult, PendingMessageUploadError>) {
         messageContext.state = .uploading(groupId: groupId)
+        self.shadowNoteUploadStart(messageContext, id: id, groupId: groupId)
         
         let status = PendingMessageStatus(isRunning: true, progress: PendingMessageStatus.Progress(progress: 0.0))
         messageContext.status = status
@@ -1140,6 +1175,7 @@ public final class PendingMessageManager {
                         }
                     case let .content(content):
                         if let current = strongSelf.messageContexts[id] {
+                            strongSelf.shadowNoteUploadDone(current, id: id)
                             strongSelf.beginSendingMessage(messageContext: current, messageId: id, groupId: groupId, content: content)
                             strongSelf.updateWaitingUploads(peerId: id.peerId)
                             if let groupId = groupId {
@@ -1164,8 +1200,9 @@ public final class PendingMessageManager {
         loop: for contextId in messageIdsForPeer {
             let context = self.messageContexts[contextId]!
             if case let .waitingForUploadToStart(groupId, uploadSignal) = context.state {
-                if self.canBeginUploadingMessage(id: contextId, type: context.contentType ?? .media), !context.postponeSending {
+                if self.canBeginUploadingMessage(id: contextId, type: context.contentType ?? .media, groupId: groupId), !context.postponeSending {
                     context.state = .uploading(groupId: groupId)
+                    self.shadowNoteUploadStart(context, id: contextId, groupId: groupId)
                     let status = PendingMessageStatus(isRunning: true, progress: PendingMessageStatus.Progress(progress: 0.0))
                     context.status = status
                     for subscriber in context.statusSubscribers.copyItems() {
@@ -1198,6 +1235,7 @@ public final class PendingMessageManager {
                                     }
                                 case let .content(content):
                                     if let current = strongSelf.messageContexts[contextId] {
+                                        strongSelf.shadowNoteUploadDone(current, id: contextId)
                                         strongSelf.beginSendingMessage(messageContext: current, messageId: contextId, groupId: groupId, content: content)
                                         if let groupId = groupId {
                                             strongSelf.beginSendingGroupIfPossible(groupId: groupId)
@@ -1207,6 +1245,11 @@ public final class PendingMessageManager {
                             }
                         }
                     }))
+                    // Shadow: with «Ускорение отправки медиа» the next file of the same album may start too
+                    // (its own canBeginUploadingMessage decides; off, nothing continues, as before).
+                    if groupId != nil && currentAyuGramSettings(mediaBox: self.postbox.mediaBox).mediaUploadAccelerator {
+                        continue loop
+                    }
                 }
                 break loop
             }

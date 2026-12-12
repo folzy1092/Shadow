@@ -185,6 +185,9 @@ public struct AyuGramSettings: Codable, Equatable {
     public var silentSendTo: Int32 = 420
     // Shadow: «Качество фото» of the media picker (ShadowMediaSendQuality).
     public var mediaSendQuality: Int32 = 0
+    // Shadow: «Ускорение отправки медиа» — bigger upload parts, more parts at once and several files of
+    // an album at a time (ShadowUploadTuning). Off: Telegram's own numbers.
+    public var mediaUploadAccelerator: Bool = false
     // Shadow: «Безлимитное избранное» — favourite stickers and saved GIFs over
     // Telegram's limit stay on this device (ShadowUnlimitedFavorites).
     public var unlimitedFavorites: Bool = true
@@ -540,6 +543,7 @@ public struct AyuGramSettings: Codable, Equatable {
         settings.businessBotPinned = false
         settings.silentSend = false
         settings.mediaSendQuality = ShadowMediaSendQuality.stock
+        settings.mediaUploadAccelerator = false
         settings.unlimitedFavorites = false
         settings.localChatTranslation = false
         settings.paperclipMenu = false
@@ -881,6 +885,7 @@ public struct AyuGramSettings: Codable, Equatable {
         self.silentSendFrom = ShadowSilentSend.normalizedMinute((try container.decodeIfPresent(Int32.self, forKey: "silentSendFrom")) ?? ShadowSilentSend.defaultFrom)
         self.silentSendTo = ShadowSilentSend.normalizedMinute((try container.decodeIfPresent(Int32.self, forKey: "silentSendTo")) ?? ShadowSilentSend.defaultTo)
         self.mediaSendQuality = ShadowMediaSendQuality.normalized((try container.decodeIfPresent(Int32.self, forKey: "mediaSendQuality")) ?? ShadowMediaSendQuality.stock)
+        self.mediaUploadAccelerator = ((try container.decodeIfPresent(Int32.self, forKey: "mediaUploadAccelerator")) ?? 0) != 0
         self.unlimitedFavorites = ((try container.decodeIfPresent(Int32.self, forKey: "unlimitedFavorites")) ?? 1) != 0
         self.localChatTranslation = ((try container.decodeIfPresent(Int32.self, forKey: "localChatTranslation")) ?? 1) != 0
         self.paperclipMenu = ((try container.decodeIfPresent(Int32.self, forKey: "paperclipMenu")) ?? 0) != 0
@@ -1024,6 +1029,7 @@ public struct AyuGramSettings: Codable, Equatable {
         try container.encode(self.silentSendFrom, forKey: "silentSendFrom")
         try container.encode(self.silentSendTo, forKey: "silentSendTo")
         try container.encode(self.mediaSendQuality, forKey: "mediaSendQuality")
+        try container.encode((self.mediaUploadAccelerator ? 1 : 0) as Int32, forKey: "mediaUploadAccelerator")
         try container.encode((self.unlimitedFavorites ? 1 : 0) as Int32, forKey: "unlimitedFavorites")
         try container.encode((self.localChatTranslation ? 1 : 0) as Int32, forKey: "localChatTranslation")
         try container.encode((self.paperclipMenu ? 1 : 0) as Int32, forKey: "paperclipMenu")

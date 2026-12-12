@@ -53,6 +53,7 @@ public enum ShadowSettingsTransfer {
         "cameraTileLivePreview": \.cameraTileLivePreview,
         "cameraTileCompact": \.cameraTileCompact,
         "cameraTileNewCamera": \.cameraTileNewCamera,
+        "mediaUploadAccelerator": \.mediaUploadAccelerator,
         "confirmCalls": \.confirmCalls,
         "saveDestructingMedia": \.saveDestructingMedia,
         "saveAllIncomingMedia": \.saveAllIncomingMedia,

@@ -122,6 +122,13 @@ final class MultipartUploadManager {
     var bigParts: Bool
     private let forceNoBigParts: Bool
     private let useLargerParts: Bool
+    // Shadow: «Ускорение отправки медиа» (ShadowUploadTuning); false = Telegram's own numbers.
+    private let shadowAccelerated: Bool
+    // Shadow: one "ShadowUpload" log line per file (where the time goes).
+    private let shadowStartedAt = CFAbsoluteTimeGetCurrent()
+    private var shadowFirstDataAt: CFAbsoluteTime?
+    private var shadowFirstPartAt: CFAbsoluteTime?
+    private var shadowFinished = false
     
     let queue = Queue()
     let fileId: Int64
@@ -146,21 +153,18 @@ final class MultipartUploadManager {
     
     let state: MultipartUploadState
     
-    init(headerSize: @escaping () -> Int64, data: Signal<MultipartUploadData, NoError>, encryptionKey: SecretFileEncryptionKey?, hintFileSize: Int64?, hintFileIsLarge: Bool, forceNoBigParts: Bool, useLargerParts: Bool, increaseParallelParts: Bool, uploadPart: @escaping (UploadPart) -> Signal<Void, UploadPartError>, progress: @escaping (Float) -> Void, completed: @escaping (MultipartIntermediateResult?) -> Void) {
+    init(headerSize: @escaping () -> Int64, data: Signal<MultipartUploadData, NoError>, encryptionKey: SecretFileEncryptionKey?, hintFileSize: Int64?, hintFileIsLarge: Bool, forceNoBigParts: Bool, useLargerParts: Bool, increaseParallelParts: Bool, shadowAccelerated: Bool = false, uploadPart: @escaping (UploadPart) -> Signal<Void, UploadPartError>, progress: @escaping (Float) -> Void, completed: @escaping (MultipartIntermediateResult?) -> Void) {
         self.dataSignal = data
         
         var fileId: Int64 = 0
         arc4random_buf(&fileId, 8)
         self.fileId = fileId
         
-        if increaseParallelParts {
-            self.parallelParts = 30
-        } else {
-            self.parallelParts = 3
-        }
+        self.parallelParts = ShadowUploadTuning.parallelParts(accelerated: shadowAccelerated, increaseParallelParts: increaseParallelParts)
         
         self.forceNoBigParts = forceNoBigParts
         self.useLargerParts = useLargerParts
+        self.shadowAccelerated = shadowAccelerated
         
         self.state = MultipartUploadState(encryptionKey: encryptionKey)
         
@@ -213,6 +217,9 @@ final class MultipartUploadManager {
             |> deliverOn(self.queue)).startStrict(next: { [weak self] data in
                 if let strongSelf = self {
                     strongSelf.resourceData = data
+                    if strongSelf.shadowFirstDataAt == nil && data.size > 0 {
+                        strongSelf.shadowFirstDataAt = CFAbsoluteTimeGetCurrent()
+                    }
                     strongSelf.checkState()
                 }
             }))
@@ -242,11 +249,7 @@ final class MultipartUploadManager {
                     self.bigParts = true
                 } else {
                     self.bigParts = false
-                    if self.useLargerParts {
-                        self.defaultPartSize = 256 * 1024
-                    } else {
-                        self.defaultPartSize = 16 * 1024
-                    }
+                    self.defaultPartSize = ShadowUploadTuning.smallFilePartSize(accelerated: self.shadowAccelerated, useLargerParts: self.useLargerParts)
                     self.bigTotalParts = nil
                 }
             }
@@ -276,7 +279,7 @@ final class MultipartUploadManager {
                     if self.bigParts {
                         currentBigTotalParts = Int(resourceData.size / self.defaultPartSize) + (resourceData.size % self.defaultPartSize == 0 ? 0 : 1)
                     }
-                    self.completed(MultipartIntermediateResult(id: self.fileId, partCount: effectivePartCount, md5Digest: "", size: resourceData.size, bigTotalParts: currentBigTotalParts))
+                    self.shadowFinish(MultipartIntermediateResult(id: self.fileId, partCount: effectivePartCount, md5Digest: "", size: resourceData.size, bigTotalParts: currentBigTotalParts))
                 case .notStarted:
                     let headerLength = self.heldHeaderLength > 0 ? self.heldHeaderLength : self.defaultPartSize
                     var offsets = Array(stride(from: Int64(0), to: min(headerLength, resourceData.size), by: Int(self.defaultPartSize)))
@@ -317,6 +320,7 @@ final class MultipartUploadManager {
                 if nextOffset < resourceData.size && partSize > 0 && (resourceData.complete || partSize == self.defaultPartSize) {
                     let partIndex = Int(partOffset / self.defaultPartSize)
                     if let partData = self.readPart(resourceData: resourceData, offset: partOffset, size: partSize) {
+                        self.shadowMarkFirstPart()
                         let partData = self.state.transform(data: partData)
                         var currentBigTotalParts = self.bigTotalParts
                         if self.bigParts && resourceData.complete && partOffset + partSize == resourceData.size {
@@ -333,7 +337,7 @@ final class MultipartUploadManager {
                             }
                         }
                         self.uploadingParts[nextOffset] = (partSize, part.startStrict(error: { [weak self] _ in
-                            self?.completed(nil)
+                            self?.shadowFinish(nil)
                         }, completed: { [weak self] in
                             if let strongSelf = self {
                                 strongSelf.uploadingParts.removeValue(forKey: nextOffset)?.1.dispose()
@@ -345,7 +349,7 @@ final class MultipartUploadManager {
                             }
                         }))
                     } else {
-                        self.completed(nil)
+                        self.shadowFinish(nil)
                         return
                     }
                 } else {
@@ -353,6 +357,25 @@ final class MultipartUploadManager {
                 }
             }
         }
+    }
+    
+    private func shadowMarkFirstPart() {
+        if self.shadowFirstPartAt == nil {
+            self.shadowFirstPartAt = CFAbsoluteTimeGetCurrent()
+        }
+    }
+    
+    // Shadow: every finish of the upload goes through here, so the log line is written once.
+    private func shadowFinish(_ result: MultipartIntermediateResult?) {
+        if !self.shadowFinished {
+            self.shadowFinished = true
+            let now = CFAbsoluteTimeGetCurrent()
+            let dataAt = self.shadowFirstDataAt ?? now
+            let partAt = self.shadowFirstPartAt ?? now
+            let size = self.resourceData?.size ?? 0
+            Logger.shared.log("ShadowUpload", ShadowUploadTuning.logLine(fileId: self.fileId, size: size, partSize: self.defaultPartSize, parallelParts: self.parallelParts, bigParts: self.bigParts, accelerated: self.shadowAccelerated, waitForDataMs: Int((dataAt - self.shadowStartedAt) * 1000.0), uploadMs: Int((now - partAt) * 1000.0), totalMs: Int((now - self.shadowStartedAt) * 1000.0), ok: result != nil))
+        }
+        self.completed(result)
     }
     
     private func readPart(resourceData: MultipartUploadData, offset: Int64, size: Int64) -> Data? {
@@ -381,9 +404,10 @@ final class MultipartUploadManager {
             let partSize = min(resourceData.size - partOffset, self.defaultPartSize)
             guard let fileData = self.readPart(resourceData: resourceData, offset: partOffset, size: partSize) else {
                 self.pendingHeaderOffsets.removeAll()
-                self.completed(nil)
+                self.shadowFinish(nil)
                 return
             }
+            self.shadowMarkFirstPart()
             let partData = self.state.transformHeader(data: fileData)
             var currentBigTotalParts: Int? = nil
             if self.bigParts {
@@ -392,7 +416,7 @@ final class MultipartUploadManager {
             let part = self.uploadPart(UploadPart(fileId: self.fileId, index: Int(partOffset / self.defaultPartSize), data: partData, bigTotalParts: currentBigTotalParts, bigPart: self.bigParts))
             |> deliverOn(self.queue)
             self.uploadingParts[partOffset] = (partSize, part.startStrict(error: { [weak self] _ in
-                self?.completed(nil)
+                self?.shadowFinish(nil)
             }, completed: { [weak self] in
                 if let strongSelf = self {
                     strongSelf.uploadingParts.removeValue(forKey: partOffset)?.1.dispose()
@@ -423,7 +447,7 @@ enum MultipartUploadError {
     case generic
 }
 
-func multipartUpload(network: Network, postbox: Postbox, source: MultipartUploadSource, encrypt: Bool, tag: MediaResourceFetchTag?, hintFileSize: Int64?, hintFileIsLarge: Bool, forceNoBigParts: Bool, useLargerParts: Bool = false, increaseParallelParts: Bool = false, useMultiplexedRequests: Bool = true, useCompression: Bool = false) -> Signal<MultipartUploadResult, MultipartUploadError> {
+func multipartUpload(network: Network, postbox: Postbox, source: MultipartUploadSource, encrypt: Bool, tag: MediaResourceFetchTag?, hintFileSize: Int64?, hintFileIsLarge: Bool, forceNoBigParts: Bool, useLargerParts: Bool = false, increaseParallelParts: Bool = false, useMultiplexedRequests: Bool = true, useCompression: Bool = false, shadowAccelerate: Bool = false) -> Signal<MultipartUploadResult, MultipartUploadError> {
     enum UploadInterface {
         case download(Download)
         case multiplexed(manager: MultiplexedRequestManager, datacenterId: Int, consumerId: Int64)
@@ -501,7 +525,9 @@ func multipartUpload(network: Network, postbox: Postbox, source: MultipartUpload
                 }
             }
             
-            let manager = MultipartUploadManager(headerSize: headerSize, data: dataSignal, encryptionKey: encryptionKey, hintFileSize: hintFileSize, hintFileIsLarge: hintFileIsLarge, forceNoBigParts: forceNoBigParts, useLargerParts: useLargerParts, increaseParallelParts: increaseParallelParts, uploadPart: { part in
+            // Shadow: «Ускорение отправки медиа» — only chat uploads ask for it, and only when the account's toggle is on.
+            let accelerated = shadowAccelerate && currentAyuGramSettings(mediaBox: postbox.mediaBox).mediaUploadAccelerator
+            let manager = MultipartUploadManager(headerSize: headerSize, data: dataSignal, encryptionKey: encryptionKey, hintFileSize: hintFileSize, hintFileIsLarge: hintFileIsLarge, forceNoBigParts: forceNoBigParts, useLargerParts: useLargerParts, increaseParallelParts: increaseParallelParts, shadowAccelerated: accelerated, uploadPart: { part in
                 switch uploadInterface {
                 case let .download(download):
                     return download.uploadPart(fileId: part.fileId, index: part.index, data: part.data, asBigPart: part.bigPart, bigTotalParts: part.bigTotalParts, useCompression: useCompression, onFloodWaitError: onFloodWaitError)

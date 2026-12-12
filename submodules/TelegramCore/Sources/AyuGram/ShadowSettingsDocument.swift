@@ -35,7 +35,7 @@ public struct ShadowSettingsDocument: Codable, Equatable {
         "wideChannelPosts", "showExactViewCounts", "showForwardCount", "preferUsernameForNonContacts", "preferUsernameForBots",
         "hideAllChatsFolder", "disableStoryCameraSwipe", "foldersAtBottom", "hideBottomSearch", "compactBottomBar",
         "allowSaveRestrictedContent", "roundVideoUseBackCamera", "customVideoMessageSpeed", "showCameraTile",
-        "cameraTileLivePreview", "cameraTileCompact", "cameraTileNewCamera", "confirmCalls", "saveDestructingMedia",
+        "cameraTileLivePreview", "cameraTileCompact", "cameraTileNewCamera", "mediaUploadAccelerator", "confirmCalls", "saveDestructingMedia",
         "saveAllIncomingMedia", "mediaAutoCleanKeepPinned", "mediaAutoCleanKeepChannels",
         "mediaAutoCleanKeepBots", "showProfileId", "showProfileDC",
         "showRegistrationDate", "hideOwnPhoneNumber",

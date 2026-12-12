@@ -60,6 +60,7 @@ def main():
         ('search', 'submodules/SettingsUI/Sources/ShadowSettingsSearchIndex.swift', 'Tests/ShadowSettings/SearchTests.swift'),
         ('tab-bar-scroll', 'submodules/Display/Source/TabBarScrollState.swift', 'Tests/ShadowSettings/TabBarScrollTests.swift'),
         ('activity-online', 'submodules/TelegramCore/Sources/AyuGram/ShadowActivityOnline.swift', 'Tests/ShadowSettings/ActivityOnlineTests.swift'),
+        ('upload-tuning', 'submodules/TelegramCore/Sources/AyuGram/ShadowUploadTuning.swift', 'Tests/ShadowSettings/UploadTuningTests.swift'),
         ('pasted-files', 'submodules/TelegramUI/Components/Chat/ChatTextInputPanelNode/Sources/ShadowPastedFiles.swift', 'Tests/ShadowSettings/PastedFilesTests.swift'),
         ('self-update', ('submodules/ShadowSelfUpdate/Sources/ShadowProvisioningProfile.swift', 'submodules/ShadowSelfUpdate/Sources/ShadowBundlePreparer.swift', 'submodules/ShadowSelfUpdate/Sources/ShadowLocalTLSIdentity.swift', 'submodules/ShadowSelfUpdate/Sources/ShadowInstallLinks.swift', 'submodules/ShadowSelfUpdate/Sources/ShadowInstallDiagnostics.swift'), 'Tests/ShadowSettings/SelfUpdateTests.swift'),
     ]
