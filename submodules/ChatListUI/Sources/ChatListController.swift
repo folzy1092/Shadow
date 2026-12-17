@@ -8816,29 +8816,11 @@ extension ChatListControllerImpl {
         case .search:
             self.activateSearch()
         case .readAllServer:
-            let alert = textAlertController(context: context, title: "Прочитать на сервере?", text: "Прочтения будут отправлены для всех обычных чатов аккаунта. Это работает и при включённом Призраке.", actions: [
-                TextAlertAction(type: .genericAction, title: self.presentationData.strings.Common_Cancel, action: {}),
-                TextAlertAction(type: .defaultAction, title: "Прочитать", action: { [weak self] in
-                    guard let self else {
-                        return
-                    }
-                    let progress = OverlayStatusController(theme: self.presentationData.theme, type: .loading(cancelled: nil))
-                    self.present(progress, in: .window(.root))
-                    let _ = (context.engine.messages.markAllChatsAsReadOnServerExplicitly()
-                    |> deliverOnMainQueue).startStandalone(next: { [weak self, weak progress] result in
-                        progress?.dismiss()
-                        guard let self else {
-                            return
-                        }
-                        if result.failed == 0 {
-                            self.shadowHeaderToast("Прочитано на сервере: \(result.succeeded) чатов.")
-                        } else {
-                            self.shadowHeaderToast("Прочитано: \(result.succeeded), не удалось: \(result.failed). Проверьте соединение.")
-                        }
-                    })
-                })
-            ])
-            self.present(alert, in: .window(.root))
+            ShadowReadAllAccountsAction.shared.presentSingleAccount(context: context, show: { [weak self] controller in
+                self?.present(controller, in: .window(.root))
+            }, toast: { [weak self] text in
+                self?.shadowHeaderToast(text)
+            })
         case .readAllAccountsServer:
             ShadowReadAllAccountsAction.shared.present(context: context, show: { [weak self] controller in
                 self?.present(controller, in: .window(.root))

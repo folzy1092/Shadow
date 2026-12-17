@@ -135,6 +135,27 @@ final class ShadowReadAllAccountsAction {
         })
     }
 
+    // The single-account shortcut uses the same persisted queue as the
+    // profile action. Share the prompt guard, not the multi-account sender.
+    func presentSingleAccount(context: AccountContext, show: (ViewController) -> Void, toast: (String) -> Void) {
+        assert(Thread.isMainThread)
+        guard !ShadowDisguise.shared.hidesSettings, !self.checking, self.confirmation == nil else { return }
+        guard !self.running else {
+            toast("Дождись завершения прочтения на всех аккаунтах.")
+            return
+        }
+        let messages = context.engine.messages
+        let alert = textAlertController(context: context, title: "Прочитать на сервере?", text: "Известные сообщения этого аккаунта будут отмечены локально. Прочтения отправятся в фоне, когда будет связь. Это действие работает и при включённом Призраке.", actions: [
+            TextAlertAction(type: .genericAction, title: "Отмена", action: {}),
+            TextAlertAction(type: .defaultAction, title: "Прочитать", action: {
+                guard !ShadowDisguise.shared.hidesSettings else { return }
+                let _ = messages.markAllChatsAsReadOnServerExplicitly().startStandalone()
+            })
+        ])
+        self.confirmation = alert
+        show(alert)
+    }
+
     private func begin(context: AccountContext, confirmed: [Target], toast: @escaping (String) -> Void) {
         assert(Thread.isMainThread)
         guard !self.running, !ShadowDisguise.shared.hidesSettings else { return }

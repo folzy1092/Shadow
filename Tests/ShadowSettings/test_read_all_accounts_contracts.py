@@ -19,6 +19,23 @@ class ReadAllAccountsContracts(unittest.TestCase):
         self.assertEqual(action.count(".shadowReadVisibleChatsExplicitly("), 1)
         self.assertNotIn("switchToAccount", action)
 
+    def test_single_account_header_uses_the_profile_queue_and_shares_the_prompt_guard(self):
+        chat = (ROOT / "submodules/ChatListUI/Sources/ChatListController.swift").read_text()
+        action = (ROOT / "submodules/ChatListUI/Sources/ShadowReadAllAccountsAction.swift").read_text()
+        header = chat.split("fileprivate func shadowPerformHeaderAction", 1)[1]
+        single = header.split("case .readAllServer:", 1)[1].split("case .readAllAccountsServer:", 1)[0]
+        self.assertIn("ShadowReadAllAccountsAction.shared.presentSingleAccount", single)
+        self.assertNotIn("OverlayStatusController", single)
+        self.assertNotIn("result.failed", single)
+        presenter = action.split("func presentSingleAccount(", 1)[1].split("private func begin(", 1)[0]
+        self.assertIn("self.confirmation == nil", presenter)
+        self.assertIn("guard !self.running", presenter)
+        self.assertIn('title: "Отмена", action: {}', presenter)
+        self.assertIn("messages.markAllChatsAsReadOnServerExplicitly().startStandalone()", presenter)
+        self.assertLess(presenter.index('title: "Прочитать", action:'), presenter.index("messages.markAllChatsAsReadOnServerExplicitly()"))
+        self.assertIn("self.confirmation = alert", presenter)
+        self.assertNotIn("shadowReadVisibleChatsExplicitly", presenter)
+
     def test_revocation_is_fail_closed(self):
         action = (ROOT / "submodules/ChatListUI/Sources/ShadowReadAllAccountsAction.swift").read_text()
         for guard in ("primary.account === context.account", "!locked, !readsHeld", "old.running && session.canStart",
