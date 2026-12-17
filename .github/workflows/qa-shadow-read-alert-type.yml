@@ -1,0 +1,98 @@
+name: QA Shadow read alert type
+
+on:
+  push:
+    branches: [shadow-read-all-alert-type-qa]
+    paths:
+      - submodules/ChatListUI/Sources/ShadowReadAllAccountsAction.swift
+      - .github/workflows/qa-shadow-read-alert-type.yml
+
+permissions:
+  contents: read
+
+jobs:
+  typecheck:
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Parse full source and exercise the real alert call sites in isolation
+        shell: bash
+        run: |
+          swiftc --version
+          action=submodules/ChatListUI/Sources/ShadowReadAllAccountsAction.swift
+          swiftc -frontend -parse "$action"
+          python3 - "$action" "$RUNNER_TEMP" <<'PY'
+          import pathlib, re, sys, textwrap
+          code_path, out = map(pathlib.Path, sys.argv[1:])
+          code = code_path.read_text()
+          factory = pathlib.Path("submodules/PresentationDataUtils/Sources/AlertTheme.swift").read_text()
+          assert re.search(r"func textAlertController\(\s*context: AccountContext,[\s\S]*?\) -> ViewController \{", factory)
+          weak = next(x.strip() for x in code.splitlines() if x.strip().startswith("private weak var confirmation:"))
+          multi = code[code.index('            let alert = textAlertController('):code.index('        })\n    }', code.index('            let alert = textAlertController('))]
+          start = code.index('        let messages = context.engine.messages')
+          single = code[start:code.index('\n    }', start)]
+          for block in (multi, single):
+              assert 'self.confirmation = alert' in block and 'show(alert)' in block
+          prefix = """import Foundation
+          class ViewController {}
+          class AlertController: ViewController {}
+          class AlertScreen: ViewController {}
+          struct TextAlertAction {
+              enum Kind { case genericAction, defaultAction }
+              let type: Kind; let title: String; let action: () -> Void
+          }
+          struct Messages {
+              func markAllChatsAsReadOnServerExplicitly() -> Messages { return self }
+              func startStandalone() {}
+          }
+          struct AccountContext { let engine = (messages: Messages(), unused: 0) }
+          struct ShadowDisguise { static let shared = ShadowDisguise(); let hidesSettings = false }
+          func textAlertController(context: AccountContext, title: String?, text: String, actions: [TextAlertAction]) -> ViewController {
+              return AlertScreen()
+          }
+          final class Probe {
+          """
+          common = """
+              var isOpen: Bool { return self.confirmation != nil }
+              private func begin(context: AccountContext, confirmed: [Int], toast: (String) -> Void) {}
+              func multi(context: AccountContext, show: (ViewController) -> Void, toast: @escaping (String) -> Void) {
+                  guard self.confirmation == nil else { return }
+                  let targets = [1, 2]
+          """
+          calls = textwrap.indent(textwrap.dedent(multi), "        ") + """
+              }
+              func single(context: AccountContext, show: (ViewController) -> Void, toast: (String) -> Void) {
+                  guard self.confirmation == nil else { return }
+          """ + textwrap.indent(textwrap.dedent(single), "        ") + """
+              }
+          }
+          let probe = Probe()
+          var shown: ViewController?
+          var count = 0
+          let context = AccountContext()
+          let show: (ViewController) -> Void = { shown = $0; count += 1 }
+          probe.multi(context: context, show: show, toast: { _ in })
+          precondition(probe.isOpen && shown is AlertScreen && count == 1)
+          probe.single(context: context, show: show, toast: { _ in })
+          precondition(count == 1)
+          shown = nil
+          precondition(!probe.isOpen)
+          probe.single(context: context, show: show, toast: { _ in })
+          precondition(probe.isOpen && shown is AlertScreen && count == 2)
+          shown = nil
+          precondition(!probe.isOpen)
+          print("Both alert sites accepted the factory result; weak duplicate guard retained.")
+          """
+          for version, declaration in (("current", weak), ("old", weak.replace("ViewController?", "AlertController?"))):
+              (out / f"{version}.swift").write_text(prefix + "    " + declaration + "\n" + common + calls)
+          PY
+          if swiftc -typecheck "$RUNNER_TEMP/old.swift" >"$RUNNER_TEMP/old.log" 2>&1; then
+            echo "Error: the old declaration unexpectedly compiled"
+            exit 1
+          fi
+          grep -E "cannot assign value of type 'ViewController'" "$RUNNER_TEMP/old.log"
+          swiftc "$RUNNER_TEMP/current.swift" -o "$RUNNER_TEMP/shadow-alert-probe"
+          "$RUNNER_TEMP/shadow-alert-probe"
