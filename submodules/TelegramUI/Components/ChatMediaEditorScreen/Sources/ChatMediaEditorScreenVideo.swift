@@ -52,6 +52,7 @@ extension ChatMediaEditorScreen.Node {
                 return
             }
             if self.playerState != playerState {
+                let wasScrubberShown = self.isVideoScrubberShown
                 self.playerState = playerState
                 if playerState?.isPlaying == true {
                     self.hasStartedPlayback = true
@@ -60,6 +61,11 @@ extension ChatMediaEditorScreen.Node {
                     self.updateScrubber(layout: layout, safeInsets: self.editorSafeInsets(layout: layout), transition: .immediate)
                     self.updateCoverScrubber(layout: layout, safeInsets: self.editorSafeInsets(layout: layout), transition: .immediate)
                     self.updateMuteButton(layout: layout, safeInsets: self.editorSafeInsets(layout: layout), transition: .animated(duration: 0.2, curve: .easeInOut))
+                    // Shadow: the main track can arrive after the initial gallery layout.
+                    // Refresh only visibility on that edge, not the round mask on each playback tick.
+                    if wasScrubberShown != self.isVideoScrubberShown {
+                        self.shadowUpdateRoundButtonVisibility(layout: layout, transition: .animated(duration: 0.2, curve: .easeInOut))
+                    }
                 }
                 self.updatePlayButton(transition: .animated(duration: 0.2, curve: .easeInOut))
             }
