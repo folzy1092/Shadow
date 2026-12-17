@@ -20,11 +20,11 @@ struct ReadAllAccountsTests {
         precondition(!Policy.canReadDialog(isOrdinary: true, isLocked: false, isHidden: true))
         precondition(!Policy.canReadDialog(isOrdinary: false, isLocked: false, isHidden: false))
 
-        let beforeConfirmation: [Int32] = [1, 2, 0, .max - 1, .max]
+        let beforeConfirmation: [Int32] = [1, 2, 0, Int32.max - 1, Int32.max]
         let frozen = Policy.highestKnownBoundary(beforeConfirmation)
         let afterConfirmation = beforeConfirmation + [3]
         precondition(frozen == 2 && Policy.highestKnownBoundary(afterConfirmation) == 3)
-        precondition(Policy.highestKnownBoundary([0, .max - 1]) == nil)
+        precondition(Policy.highestKnownBoundary([0, Int32.max - 1]) == nil)
 
         let first = Policy.Counts(outcomes: [.succeeded, .excluded, .failed])
         let second = Policy.Counts(outcomes: [.timedOut, .stopped, .succeeded])
