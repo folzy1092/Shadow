@@ -46,7 +46,8 @@ final class ShadowFeedController: ViewController, WKScriptMessageHandler {
     private var chips: [ShadowFeed.Chip] = []
     private var selectedChip = "all"
     private var refs: [ShadowFeedCollect.Ref] = []
-    private var cursor = 0
+    private var pagedPostIds = Set<String>()
+    private var isLoadingPage = false
     private var refsById: [String: ShadowFeedCollect.Ref] = [:]
     private var postsById: [String: ShadowFeed.Post] = [:]
     private var mediaSources: [String: ShadowFeedCollect.MediaSource] = [:]
@@ -310,31 +311,39 @@ final class ShadowFeedController: ViewController, WKScriptMessageHandler {
 
     private func loadChip() {
         let unreadOnly = self.selectedChip == "unread"
+        self.refreshDisposable.set(nil)
+        self.isLoadingPage = true
         self.pageDisposable.set((ShadowFeedCollect.index(account: self.context.account, peerIds: self.chipPeerIds(), unreadOnly: unreadOnly, settings: self.settings)
         |> deliverOnMainQueue).start(next: { [weak self] refs in
             guard let self else {
                 return
             }
-            self.refs = refs
-            self.cursor = 0
-            for ref in refs {
-                self.refsById[ref.postId] = ref
-            }
+            let peers = Set(self.chipPeerIds())
+            self.refs = refs.filter { peers.contains($0.id.peerId) }
+            self.refsById = Dictionary(self.refs.map { ($0.postId, $0) }, uniquingKeysWith: { first, _ in first })
+            self.pagedPostIds.removeAll()
+            self.isLoadingPage = false
             self.loadPage(replace: true)
         }))
     }
 
     private func loadPage(replace: Bool) {
-        let slice = Array(self.refs[min(self.cursor, self.refs.count) ..< min(self.cursor + ShadowFeedController.pageSize, self.refs.count)])
-        self.cursor += slice.count
-        let hasMore = self.cursor < self.refs.count
-        self.pageDisposable.set((ShadowFeedCollect.posts(account: self.context.account, refs: slice)
+        guard !self.isLoadingPage else {
+            return
+        }
+        self.isLoadingPage = true
+        let slice = ShadowFeed.unpagedReferences(self.refs, pagedIds: self.pagedPostIds, limit: ShadowFeedController.pageSize, id: { $0.postId })
+        self.pageDisposable.set((ShadowFeedCollect.posts(account: self.context.account, refs: slice, settings: self.settings)
         |> deliverOnMainQueue).start(next: { [weak self] page in
             guard let self else {
                 return
             }
-            self.absorb(page)
-            let posts = self.encoded(page.posts)
+            self.isLoadingPage = false
+            let peers = Set(self.chipPeerIds())
+            let ids = Set(slice.filter { peers.contains($0.id.peerId) }.map { $0.postId })
+            self.pagedPostIds.formUnion(ids)
+            let hasMore = self.refs.contains { !self.pagedPostIds.contains($0.postId) }
+            let posts = self.encoded(self.absorb(page, allowedIds: ids))
             if replace {
                 self.evaluate("Feed.setPosts(\(posts), \(hasMore))")
             } else {
@@ -343,30 +352,40 @@ final class ShadowFeedController: ViewController, WKScriptMessageHandler {
         }))
     }
 
-    private func absorb(_ page: ShadowFeedCollect.Page) {
-        for post in page.posts {
+    @discardableResult
+    private func absorb(_ page: ShadowFeedCollect.Page, allowedIds: Set<String>) -> [ShadowFeed.Post] {
+        let posts = page.posts.filter { allowedIds.contains($0.id) }
+        let peers = Set(posts.map { $0.peerId })
+        for post in posts {
             self.postsById[post.id] = post
         }
         for (key, source) in page.media {
-            self.mediaSources[key] = source
+            switch source {
+            case let .resource(_, _, peerId, _, _, _) where peers.contains(peerId.toInt64()):
+                self.mediaSources[key] = source
+            default:
+                break
+            }
         }
+        return posts
     }
 
     // New posts at the top: shown right away at the top, else a «N новых» pill.
     private func refreshTop() {
-        guard self.isPageReady, self.didInit, self.selectedChip != "unread" else {
+        guard self.isPageReady, self.didInit, !self.isLoadingPage, self.selectedChip != "unread" else {
             return
         }
-        let newest = self.refs.first?.timestamp ?? 0
-        let known = Set(self.refsById.keys)
+        let newest = self.refs.first?.timestamp
+        let known = Set(self.refs.map { $0.postId })
         let account = self.context.account
-        self.refreshDisposable.set((ShadowFeedCollect.index(account: account, peerIds: self.chipPeerIds(), unreadOnly: false, settings: self.settings)
+        let settings = self.settings
+        self.refreshDisposable.set((ShadowFeedCollect.index(account: account, peerIds: self.chipPeerIds(), unreadOnly: false, settings: settings)
         |> mapToSignal { refs -> Signal<([ShadowFeedCollect.Ref], ShadowFeedCollect.Page?), NoError> in
-            let fresh = refs.filter { $0.timestamp > newest && !known.contains($0.postId) }
+            let fresh = ShadowFeed.newTopReferences(refs, newest: newest, knownIds: known, timestamp: { $0.timestamp }, id: { $0.postId })
             if fresh.isEmpty {
-                return .single((refs, nil))
+                return .single(([], nil))
             }
-            return ShadowFeedCollect.posts(account: account, refs: fresh)
+            return ShadowFeedCollect.posts(account: account, refs: fresh, settings: settings)
             |> map { page -> ([ShadowFeedCollect.Ref], ShadowFeedCollect.Page?) in
                 return (fresh, page)
             }
@@ -375,13 +394,16 @@ final class ShadowFeedController: ViewController, WKScriptMessageHandler {
             guard let self, let page else {
                 return
             }
-            for ref in fresh {
+            let peers = Set(self.chipPeerIds())
+            let current = fresh.filter { peers.contains($0.id.peerId) && self.refsById[$0.postId] == nil }
+            let ids = Set(current.map { $0.postId })
+            for ref in current {
                 self.refsById[ref.postId] = ref
             }
-            self.refs = fresh + self.refs
-            self.cursor += fresh.count
-            self.absorb(page)
-            self.evaluate("Feed.prependPosts(\(self.encoded(page.posts)))")
+            self.refs.append(contentsOf: current)
+            self.refs.sort(by: ShadowFeedCollect.Ref.newestFirst)
+            self.pagedPostIds.formUnion(ids)
+            self.evaluate("Feed.prependPosts(\(self.encoded(self.absorb(page, allowedIds: ids))))")
         }))
     }
 
@@ -501,9 +523,18 @@ final class ShadowFeedController: ViewController, WKScriptMessageHandler {
         case "readAll":
             self.readAll()
         case "hideChannel":
-            if let peerId = (body["peerId"] as? NSNumber)?.int64Value {
+            if let peerIdText = body["peerId"] as? String, let peerId = Int64(peerIdText) {
                 ShadowFeedStore.shared.setChannelHidden(peerId, hidden: true, accountPeerId: self.accountPeerId)
-                self.refs.removeAll(where: { $0.id.peerId.toInt64() == peerId })
+                let removedIds = Set(self.refs.filter { $0.id.peerId.toInt64() == peerId }.map { $0.postId })
+                self.refs.removeAll(where: { removedIds.contains($0.postId) })
+                self.pagedPostIds.subtract(removedIds)
+                for id in removedIds {
+                    self.refsById.removeValue(forKey: id)
+                    self.postsById.removeValue(forKey: id)
+                }
+                let hasMore = self.refs.contains { !self.pagedPostIds.contains($0.postId) }
+                self.evaluate("Feed.removeChannel(\(self.jsonString(String(peerId))), \(hasMore))")
+                self.updateUnreadCount()
                 self.toast("Канал убран из ленты, подписка не меняется. Вернуть: Shadow → Лента → «Вернуть убранные каналы».")
             }
         case "saveCollection":

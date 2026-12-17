@@ -387,7 +387,7 @@ function menuSheet(id) {
       ${p.comments != null ? `<div class="row act" data-comments="${esc(id)}"><div class="label">Комментарии</div></div>` : ''}
       <div class="row act" data-action="copyLink" data-id="${esc(id)}"><div class="label">Скопировать ссылку</div></div>
     </div>
-    <div class="grp"><div class="row danger" data-action="hideChannel" data-peer="${p.peerId}"><div class="label">Убрать «${esc(p.channel)}» из ленты</div></div></div>
+    <div class="grp"><div class="row danger" data-action="hideChannel" data-peer="${esc(p.id.split(':', 1)[0])}"><div class="label">Убрать «${esc(p.channel)}» из ленты</div></div></div>
     <button class="btn sec" data-action="closeSheet">Отмена</button>`);
 }
 function pickerSheet(id) {
@@ -401,9 +401,24 @@ function showNewPill() {
   pill.style.top = (document.querySelector('.top').getBoundingClientRect().bottom + 8) + 'px';
   pill.style.display = 'block';
 }
+// Same order as Swift MessageIndex. Read the packed peer ID from the stable
+// string ID, not from a JS Number, which can round large integer keys.
+function newestFirst(a, b) {
+  const relative = b.timestamp - a.timestamp || b.namespace - a.namespace || b.messageId - a.messageId;
+  if (relative) return relative;
+  const peer = p => BigInt(p.id.split(':', 1)[0]);
+  const x = peer(a), y = peer(b);
+  return x < y ? 1 : (x > y ? -1 : 0);
+}
+function removeChannelPosts(peerId) {
+  const keep = p => p.id.split(':', 1)[0] !== peerId;
+  S.posts = S.posts.filter(keep);
+  S.pendingNew = S.pendingNew.filter(keep);
+  showNewPill();
+}
 function hideNewPill() {
   if (!S.pendingNew.length) return;
-  S.posts = S.pendingNew.concat(S.posts);
+  S.posts = S.pendingNew.concat(S.posts).sort(newestFirst);
   S.pendingNew = [];
   document.getElementById('newpill').style.display = 'none';
   render();
@@ -469,7 +484,7 @@ document.addEventListener('click', e => {
     else if (a === 'closeSheet') closeSheet();
     else if (a === 'toTop') { window.scrollTo({ top: 0, behavior: 'smooth' }); hideNewPill(); }
     else if (a === 'copyLink') { closeSheet(); post({ action: 'copyLink', id: el.dataset.id }); }
-    else if (a === 'hideChannel') { closeSheet(); const peer = Number(el.dataset.peer); S.posts = S.posts.filter(p => p.peerId !== peer); render(); post({ action: 'hideChannel', peerId: peer }); }
+    else if (a === 'hideChannel') { closeSheet(); const peer = el.dataset.peer; removeChannelPosts(peer); render(); post({ action: 'hideChannel', peerId: peer }); }
     else if (a === 'saveCollection') {
       editing.title = document.getElementById('colTitle').value.trim();
       if (!editing.title || !editing.peerIds.size) { document.getElementById('colTitle').focus(); return; }
@@ -491,22 +506,22 @@ window.Feed = {
   },
   setChips(chips, selected, unread) { S.config.chips = chips; if (selected) S.config.selected = selected; S.config.unread = unread; document.getElementById('chips').innerHTML = chipsHTML(); },
   setConfig(config) { S.config = Object.assign(S.config, config); },
-  setPosts(posts, hasMore) { S.posts = posts; S.hasMore = hasMore; S.loaded = true; S.loadingMore = false; S.pendingNew = []; render(); },
+  setPosts(posts, hasMore) { S.posts = posts; S.hasMore = hasMore; S.loaded = true; S.loadingMore = false; S.pendingNew = []; showNewPill(); render(); },
   appendPosts(posts, hasMore) {
     const known = new Set(S.posts.map(p => p.id));
-    S.posts = S.posts.concat(posts.filter(p => !known.has(p.id)));
+    S.posts = S.posts.concat(posts.filter(p => !known.has(p.id))).sort(newestFirst);
     S.hasMore = hasMore; S.loadingMore = false; render();
   },
   prependPosts(posts) {
     const known = new Set(S.posts.map(p => p.id).concat(S.pendingNew.map(p => p.id)));
     const fresh = posts.filter(p => !known.has(p.id));
     if (!fresh.length) return;
-    if (window.scrollY < 80) { S.posts = fresh.concat(S.posts); render(); }
+    if (window.scrollY < 80) { S.posts = fresh.concat(S.posts).sort(newestFirst); render(); }
     else { S.pendingNew = fresh.concat(S.pendingNew); showNewPill(); }
   },
   updatePost(p) { replacePost(p); },
   updateReactions(p) { const i = S.posts.findIndex(x => x.id === p.id); if (i < 0) return; S.posts[i].reactions = p.reactions; updateReactionsRow(S.posts[i]); },
-  removeChannel(peerId) { S.posts = S.posts.filter(p => p.peerId !== peerId); render(); },
+  removeChannel(peerId, hasMore) { removeChannelPosts(peerId); S.hasMore = hasMore; render(); },
   mediaReady(key, url) {
     S.media[key] = url;
     let kind = key.endsWith(':poster') ? 'poster' : key.indexOf('avatar:') === 0 ? 'avatar' : 'media';

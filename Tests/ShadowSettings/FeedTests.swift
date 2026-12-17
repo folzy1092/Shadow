@@ -35,6 +35,21 @@ struct FeedTests {
         let around = F.html(text: "до цитата после", entities: [F.Entity(location: 3, length: 6, kind: .blockquote)])
         check(around == "до <blockquote>цитата</blockquote> после", "Text around a quote")
 
+        // The native page keeps the IDs it consumed. Removing six of the first
+        // 30 and inserting an already-rendered post cannot skip item 31.
+        let previousRefs = (1 ... 61).map(String.init)
+        var pagedIds = Set(previousRefs.prefix(30))
+        pagedIds.subtract(previousRefs.prefix(6))
+        pagedIds.insert("same-second")
+        let updatedRefs = ["same-second"] + Array(previousRefs.dropFirst(6))
+        let page = F.unpagedReferences(updatedRefs, pagedIds: pagedIds, limit: 30, id: { $0 })
+        check(page == (31 ... 60).map(String.init), "Page follows the IDs, not the old offset")
+
+        let known = Set(["100:0:1"])
+        let refresh: [(String, Int32)] = [("101:0:1", 100), ("100:0:1", 100), ("100:0:2", 99)]
+        let fresh = F.newTopReferences(refresh, newest: 100, knownIds: known, timestamp: { $0.1 }, id: { $0.0 })
+        check(fresh.map { $0.0 } == ["101:0:1"], "Unseen equal-second post is included; duplicates and old posts are ignored")
+
         // Post JSON round trip (the page reads these names).
         let post = F.Post(id: "1:0:2", peerId: 1, namespace: 0, messageId: 2, channel: "Канал", color: 3, initials: "К", timestamp: 100, html: "<b>x</b>", textLength: 1, forwardFrom: nil, media: [F.Media(key: "m1", kind: "photo", width: 10, height: 20)], views: 5, reactions: [F.Reaction(key: "👍", count: 2, mine: true)], comments: nil, unread: true, edited: false)
         let json = String(data: try! JSONEncoder().encode(post), encoding: .utf8)!
