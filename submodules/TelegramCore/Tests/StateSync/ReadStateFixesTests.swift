@@ -72,6 +72,46 @@ final class ReadStateFixesTests: StateSyncTestCase {
         return self.server.requestNames.filter { $0 == name }.count
     }
 
+    func testExplicitHistoryReadRestartsWithOriginalBoundary() {
+        self.launchWithChat(incoming: [1, 2])
+        self.fixture.transaction { transaction -> Void in
+            enqueueShadowExplicitHistoryReads(transaction: transaction)
+        }
+        guard case let .idBased(localMark, _, _, _, _)? = self.cloudReadState(self.user) else {
+            return XCTFail("No local read state")
+        }
+        XCTAssertEqual(localMark, 2)
+        XCTAssertEqual(self.count("messages.readHistory"), 0)
+
+        // An update arrives while the background request is not running.
+        self.fixture.storeMessage(peerId: self.user, id: 3, timestamp: self.baseDate + 3, authorId: self.user, text: "new")
+        self.fixture.seedReadState(peerId: self.user, maxIncomingReadId: 2, maxOutgoingReadId: 0, maxKnownId: 3, count: 1)
+        self.server.on("messages.readHistory", .error(code: 500, text: "INTERNAL"))
+        self.server.on("messages.readHistory", self.readHistoryAnswer())
+        let pushes = managedShadowExplicitHistoryReads(postbox: self.fixture.postbox, network: self.network, stateManager: self.stateManager).start()
+        defer { pushes.dispose() }
+        XCTAssertTrue(self.server.waitForRequest("messages.readHistory", count: 2))
+        let requests = self.server.requests.filter { $0.name == "messages.readHistory" }
+        let maxIds: [Int32] = requests.compactMap { request in
+            guard request.payload.count >= 4 else {
+                return nil
+            }
+            return request.payload.suffix(4).withUnsafeBytes { $0.loadUnaligned(as: Int32.self) }
+        }
+        XCTAssertEqual(maxIds, [2, 2])
+        self.fixture.eventually {
+            let exists = self.fixture.transaction { transaction -> Bool in
+                return transaction.getPreferencesEntry(key: ValueBoxKey("shadow.explicit-history-reads.v1")) != nil
+            }
+            return exists == false
+        }
+        guard case let .idBased(markAfterSend, _, _, count, _)? = self.cloudReadState(self.user) else {
+            return XCTFail("No local read state after sending")
+        }
+        XCTAssertEqual(markAfterSend, 2)
+        XCTAssertEqual(count, 1)
+    }
+
     // MARK: - R-1: a failed push is asked again
 
     /// R-1: a push whose `messages.readHistory` fails with a transient error is asked again with the backoff (it was

@@ -34,6 +34,7 @@ def main():
         ('device-access', ('submodules/TelegramCore/Sources/AyuGram/ShadowDeviceAccess.swift', 'submodules/TelegramCore/Sources/AyuGram/ShadowPaperclip.swift', 'submodules/TelegramCore/Sources/AyuGram/ShadowActivityImitationMode.swift'), 'Tests/ShadowSettings/DeviceAccessTests.swift'),
         ('message-filters', 'submodules/TelegramCore/Sources/AyuGram/ShadowMessageFilters.swift', 'Tests/ShadowSettings/MessageFiltersTests.swift'),
         ('ad-filter', 'submodules/TelegramCore/Sources/AyuGram/ShadowAdFilter.swift', 'Tests/ShadowSettings/AdFilterTests.swift'),
+        ('read-all-accounts', 'submodules/TelegramCore/Sources/AyuGram/ShadowReadAllAccountsPolicy.swift', 'Tests/ShadowSettings/ReadAllAccountsTests.swift'),
         ('feed', 'submodules/TelegramCore/Sources/AyuGram/ShadowFeed.swift', 'Tests/ShadowSettings/FeedTests.swift'),
         ('chat-streak', 'submodules/TelegramCore/Sources/AyuGram/ShadowChatStreak.swift', 'Tests/ShadowSettings/ChatStreakTests.swift'),
         ('chat-banners', 'submodules/TelegramCore/Sources/AyuGram/ShadowChatBanners.swift', 'Tests/ShadowSettings/ChatBannersTests.swift'),

@@ -160,6 +160,59 @@ public extension StoryContainerScreen {
         )
     }
     
+    private enum ShadowStoryWarning: Equatable {
+        case offerGhost
+        case hideView
+    }
+
+    private static func shadowStoryWarning(context: AccountContext, peerId: EnginePeer.Id) -> ShadowStoryWarning? {
+        guard peerId != context.account.peerId else {
+            return nil
+        }
+        // The account opening the story may differ from the current root UI during a switch.
+        let ayuSettings = currentAyuGramSettings(accountId: context.account.id)
+        if ayuSettings.offerGhostBeforeStories, !ayuSettings.ghostMode {
+            return .offerGhost
+        }
+        if ayuSettings.effectiveAskBeforeStoryView, !ayuSettings.effectiveHideStoryViews {
+            return .hideView
+        }
+        return nil
+    }
+
+    /// The direct-link route keeps its existing viewing behavior. This adds only a
+    /// confirmation, not a settings write or a temporary Ghost Mode session.
+    static func presentShadowStoryLinkWarningIfNeeded(
+        context: AccountContext,
+        peerId: EnginePeer.Id,
+        presentationData: PresentationData,
+        present: (ViewController) -> Void,
+        onConfirm: @escaping () -> Void
+    ) -> Bool {
+        guard shadowStoryWarning(context: context, peerId: peerId) != nil else {
+            return false
+        }
+
+        var confirmed = false
+        let alert = standardTextAlertController(
+            theme: AlertControllerTheme(presentationData: presentationData),
+            title: nil,
+            text: "Открыть историю с этого аккаунта?",
+            actions: [
+                TextAlertAction(type: .defaultAction, title: "Смотреть", action: {
+                    guard !confirmed else {
+                        return
+                    }
+                    confirmed = true
+                    onConfirm()
+                }),
+                TextAlertAction(type: .genericAction, title: presentationData.strings.Common_Cancel, action: {})
+            ]
+        )
+        present(alert)
+        return true
+    }
+
     static func openPeerStoriesCustom(
         context: AccountContext,
         peerId: EnginePeer.Id,
@@ -174,16 +227,8 @@ public extension StoryContainerScreen {
         setProgress: @escaping (Signal<Never, NoError>) -> Void,
         completion: @escaping (StoryContainerScreen) -> Void = { _ in }
     ) {
-        // AyuGram: optionally confirm before viewing someone else's story if
-        // view-hiding is currently off, offering to turn it on first. Never
-        // asked for the user's own stories, and never asked at all once
-        // hideStoryViews is already on. Gated by Ghost Mode via
-        // effectiveAskBeforeStoryView/effectiveHideStoryViews — with the master
-        // switch off, this prompt never appears regardless of the raw toggles.
-        let ayuSettings = ayuGramSettingsCurrent
-        // Shadow: with Ghost Mode off the author would see the view; offer to
-        // turn Ghost Mode on (with story views hidden) first.
-        if ayuSettings.offerGhostBeforeStories, !ayuSettings.ghostMode, peerId != context.account.peerId {
+        let warning = shadowStoryWarning(context: context, peerId: peerId)
+        if warning == .offerGhost {
             let presentationData = context.sharedContext.currentPresentationData.with { $0 }
             let proceed = { [weak parentController] (ghostSession: ShadowStoryGhostSession?) in
                 guard let parentController else {
@@ -220,14 +265,15 @@ public extension StoryContainerScreen {
                     }),
                     TextAlertAction(type: .genericAction, title: "Смотреть так", action: {
                         proceed(nil)
-                    })
+                    }),
+                    TextAlertAction(type: .genericAction, title: presentationData.strings.Common_Cancel, action: {})
                 ],
                 actionLayout: .vertical
             )
             parentController.present(alertController, in: .window(.root))
             return
         }
-        if ayuSettings.effectiveAskBeforeStoryView, !ayuSettings.effectiveHideStoryViews, peerId != context.account.peerId {
+        if warning == .hideView {
             let presentationData = context.sharedContext.currentPresentationData.with { $0 }
             let proceed = { [weak parentController] in
                 guard let parentController else {
@@ -254,7 +300,7 @@ public extension StoryContainerScreen {
                 title: nil,
                 text: "Вы собираетесь просмотреть историю.\n\nСкрыть просмотр истории?",
                 actions: [
-                    TextAlertAction(type: .genericAction, title: "Нет", action: {
+                    TextAlertAction(type: .genericAction, title: "Смотреть так", action: {
                         proceed()
                     }),
                     TextAlertAction(type: .defaultAction, title: "Да, скрыть", action: {
@@ -265,8 +311,10 @@ public extension StoryContainerScreen {
                         }).start(completed: {
                             proceed()
                         })
-                    })
-                ]
+                    }),
+                    TextAlertAction(type: .genericAction, title: presentationData.strings.Common_Cancel, action: {})
+                ],
+                actionLayout: .vertical
             )
             parentController.present(alertController, in: .window(.root))
             return

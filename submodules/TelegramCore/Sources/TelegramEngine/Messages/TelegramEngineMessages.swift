@@ -278,21 +278,13 @@ public extension TelegramEngine {
                     |> map { _ in true }
                     |> `catch` { _ in .single(false) }
                 }
-                switch inputPeer {
-                case let .inputPeerChannel(data):
-                    return account.network.request(Api.functions.channels.readHistory(channel: .inputChannel(.init(channelId: data.channelId, accessHash: data.accessHash)), maxId: maxId))
-                    |> map { _ in true }
-                    |> `catch` { _ in .single(false) }
-                default:
-                    return account.network.request(Api.functions.messages.readHistory(peer: inputPeer, maxId: maxId))
-                    |> map { result -> Bool in
-                        if case let .affectedMessages(data) = result {
-                            account.stateManager.addUpdateGroups([.updatePts(pts: data.pts, ptsCount: data.ptsCount)])
-                        }
-                        return true
-                    }
-                    |> `catch` { _ in .single(false) }
-                }
+                return shadowRequestExplicitPeerHistoryRead(
+                    network: account.network,
+                    stateManager: account.stateManager,
+                    inputPeer: inputPeer,
+                    maxId: maxId
+                )
+                |> `catch` { _ in .single(false) }
             }
             |> mapToSignal { success -> Signal<Bool, NoError> in
                 guard success else { return .single(false) }
@@ -1336,64 +1328,15 @@ public extension TelegramEngine {
             |> ignoreValues
         }
 
-        public func markAllChatsAsReadOnServerExplicitly() -> Signal<(succeeded: Int, failed: Int), NoError> {
-            let account = self.account
-            return account.postbox.transaction { transaction -> [PeerId] in
-                var peerIds = Set<PeerId>()
-                for peerId in transaction.chatListGetAllPeerIds(groupId: .root) { peerIds.insert(peerId) }
-                for peerId in transaction.chatListGetAllPeerIds(groupId: Namespaces.PeerGroup.archive) { peerIds.insert(peerId) }
-                return peerIds.filter { $0.namespace != Namespaces.Peer.SecretChat }
+        /// Persists the user's confirmed boundaries and updates the local list in
+        /// one account transaction. Completion is not a server acknowledgement.
+        public func markAllChatsAsReadOnServerExplicitly() -> Signal<Never, NoError> {
+            return self.account.postbox.transaction { transaction -> Void in
+                enqueueShadowExplicitHistoryReads(transaction: transaction)
             }
-            |> mapToSignal { [weak self] peerIds -> Signal<(succeeded: Int, failed: Int), NoError> in
-                guard let self else { return .single((0, peerIds.count)) }
-
-                // Read to the server maximum instead of the latest locally
-                // loaded message. Process a small batch in parallel, then move
-                // to the next one, so large accounts finish quickly without
-                // flooding Telegram with every dialog at once.
-                let batchSize = 16
-                var result: Signal<(succeeded: Int, failed: Int), NoError> = .single((0, 0))
-                var offset = 0
-                while offset < peerIds.count {
-                    let upperBound = min(offset + batchSize, peerIds.count)
-                    let batch = Array(peerIds[offset ..< upperBound])
-                    let batchResult = combineLatest(batch.map { peerId in
-                        return self.readMessageHistoryExplicitly(peerId: peerId, maxId: Int32.max - 1)
-                    })
-                    |> map { values -> (succeeded: Int, failed: Int) in
-                        let succeeded = values.reduce(0) { $0 + ($1 ? 1 : 0) }
-                        return (succeeded, values.count - succeeded)
-                    }
-                    result = result
-                    |> mapToSignal { current in
-                        return batchResult
-                        |> map { batch in
-                            return (current.succeeded + batch.succeeded, current.failed + batch.failed)
-                        }
-                    }
-                    offset = upperBound
-                }
-                return result
-                |> mapToSignal { totals in
-                    return account.postbox.transaction { transaction -> (succeeded: Int, failed: Int) in
-                        // Shadow: the «@» of every chat too, on the server as
-                        // asked (mentions read under Ghost Mode stay unread there).
-                        for groupId in [PeerGroupId.root, Namespaces.PeerGroup.archive] {
-                            for peerId in transaction.chatListGetAllPeerIds(groupId: groupId) where peerId.namespace != Namespaces.Peer.SecretChat {
-                                guard shadowUnseenMentionCount(transaction: transaction, peerId: peerId) > 0, let inputPeer = transaction.getPeer(peerId).flatMap(apiInputPeer) else {
-                                    continue
-                                }
-                                let _ = account.network.request(Api.functions.messages.readMentions(flags: 0, peer: inputPeer, topMsgId: nil)).start()
-                            }
-                        }
-                        _internal_markAllChatsAsReadLocally(transaction: transaction, groupId: .root, filterPredicate: nil)
-                        _internal_markAllChatsAsReadLocally(transaction: transaction, groupId: Namespaces.PeerGroup.archive, filterPredicate: nil)
-                        return totals
-                    }
-                }
-            }
+            |> ignoreValues
         }
-        
+
         public func getRelativeUnreadChatListIndex(filtered: Bool, position: EngineChatList.RelativePosition, groupId: EngineChatList.Group) -> Signal<EngineChatList.Item.Index?, NoError> {
             guard let position = position._asPosition() else {
                 return .single(nil)

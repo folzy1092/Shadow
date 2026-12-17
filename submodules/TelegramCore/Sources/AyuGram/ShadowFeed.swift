@@ -132,6 +132,25 @@ public enum ShadowFeed {
         return letters.isEmpty ? "#" : letters.joined()
     }
 
+    // Page by stable IDs rather than by array position. Removing a channel or
+    // inserting a post between two equal-second entries cannot skip a page.
+    public static func unpagedReferences<Item>(_ refs: [Item], pagedIds: Set<String>, limit: Int, id: (Item) -> String) -> [Item] {
+        var result: [Item] = []
+        for ref in refs where !pagedIds.contains(id(ref)) {
+            if result.count >= limit {
+                break
+            }
+            result.append(ref)
+        }
+        return result
+    }
+
+    public static func newTopReferences<Item>(_ refs: [Item], newest: Int32?, knownIds: Set<String>, timestamp: (Item) -> Int32, id: (Item) -> String) -> [Item] {
+        return refs.filter { ref in
+            (newest.map { timestamp(ref) >= $0 } ?? true) && !knownIds.contains(id(ref))
+        }
+    }
+
     // MARK: - Text
 
     public enum EntityKind: Equatable {

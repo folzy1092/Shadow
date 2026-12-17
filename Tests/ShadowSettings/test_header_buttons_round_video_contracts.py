@@ -79,6 +79,27 @@ class RoundVideoContracts(unittest.TestCase):
         self.assertNotIn("screenEdges.right", frame)
         self.assertIn("_roundButton.frame = [self _roundButtonFrameForMuteFrame:_muteButton.frame];", interface)
 
+    def test_video_track_readiness_refreshes_the_round_button_without_a_layout(self):
+        # A first gallery layout can run before the asynchronous main video track arrives.
+        # Toggling mute/GIF used to accidentally fix it by forcing another full layout.
+        ui = "TelegramUI/Components/ChatMediaEditorScreen/Sources/"
+        video = read(ui + "ChatMediaEditorScreenVideo.swift")
+        observer = video.split("private func startPlayerStateUpdates(", 1)[1].split("@objc private func", 1)[0]
+        self.assertLess(observer.index("let wasScrubberShown = self.isVideoScrubberShown"),
+                        observer.index("self.playerState = playerState"))
+        on_edge = observer.split("if wasScrubberShown != self.isVideoScrubberShown {", 1)[1].split("}", 1)[0]
+        self.assertIn("self.shadowUpdateRoundButtonVisibility(", on_edge)
+        self.assertNotIn("self.requestLayout(", on_edge)
+
+        round_controls = read(ui + "ChatMediaEditorScreenShadowRound.swift")
+        layout, visibility = round_controls.split("func shadowUpdateRoundButtonVisibility(", 1)
+        self.assertIn("self.shadowUpdateRoundButtonVisibility(layout: layout, transition: transition)", layout)
+        visibility = visibility.split("private func shadowUpdateRoundMask()", 1)[0]
+        self.assertIn("guard let button = self.shadowRoundButton", visibility)
+        self.assertIn("!self.isVideoScrubberShown", visibility)
+        self.assertIn("alpha: isHidden ? 0.0 : 1.0", visibility)
+        self.assertIn("button.isUserInteractionEnabled = !isHidden", visibility)
+
     def test_preview_and_converter_use_the_same_square(self):
         adjustments = read("LegacyComponents/Sources/TGVideoEditAdjustments.m")
         self.assertIn("const NSTimeInterval TGVideoEditMaximumRoundVideoDuration = 60.0;", adjustments)

@@ -306,6 +306,7 @@ final class AccountTaskManager {
             let stateManager = self.stateManager
             tasks.add(managedSynchronizePeerReadStates(network: network, postbox: postbox, stateManager: stateManager).start())
             tasks.add(managedThreadReadPushes(postbox: postbox, network: network, stateManager: stateManager).start())
+            tasks.add(managedShadowExplicitHistoryReads(postbox: postbox, network: network, stateManager: stateManager).start())
             // On the core path the refresh machine fetches them; the loop pushes the user's edits.
             tasks.add(managedGlobalNotificationSettings(postbox: postbox, network: network, fetches: !refreshOnCore).start())
             tasks.add(managedConsumePersonalMessagesActions(postbox: postbox, network: network, stateManager: stateManager).start())
