@@ -451,14 +451,16 @@ func _internal_markAllChatsAsReadInteractively(transaction: Transaction, network
 // Shadow: clear unread counters in Postbox without installing any network read
 // action. This is deliberately separate from the interactive/server path so a
 // Ghost Mode user can clean the local chat list without emitting receipts.
-func _internal_markAllChatsAsReadLocally(transaction: Transaction, groupId: PeerGroupId, filterPredicate: ChatListFilterPredicate?) {
+func _internal_markAllChatsAsReadLocally(transaction: Transaction, groupId: PeerGroupId, filterPredicate: ChatListFilterPredicate?, cloudReadLimits: [PeerId: Int32]? = nil) {
     // Mentions too: a chat can have no unread messages but a stuck «@».
     if filterPredicate == nil {
         for peerId in transaction.chatListGetAllPeerIds(groupId: groupId) where peerId.namespace != Namespaces.Peer.SecretChat {
+            if let cloudReadLimits, cloudReadLimits[peerId] == nil { continue }
             _internal_shadowClearMentionsLocally(transaction: transaction, peerId: peerId)
         }
     }
     for peerId in transaction.getUnreadChatListPeerIds(groupId: groupId, filterPredicate: filterPredicate, additionalFilter: nil, stopOnFirstMatch: false) {
+        if let cloudReadLimits, cloudReadLimits[peerId] == nil { continue }
         guard let peer = transaction.getPeer(peerId) else {
             continue
         }
@@ -468,6 +470,7 @@ func _internal_markAllChatsAsReadLocally(transaction: Transaction, groupId: Peer
                       let index = transaction.getMessageHistoryThreadTopMessage(peerId: peerId, threadId: item.threadId, namespaces: Set([Namespaces.Message.Cloud])) else {
                     continue
                 }
+                if let limit = cloudReadLimits?[peerId], index.id.id > limit { continue }
                 data.incomingUnreadCount = 0
                 data.isMarkedUnread = false
                 data.maxIncomingReadId = max(index.id.id, data.maxIncomingReadId)
@@ -477,7 +480,10 @@ func _internal_markAllChatsAsReadLocally(transaction: Transaction, groupId: Peer
                 }
             }
         }
-        if let index = transaction.getTopPeerMessageIndex(peerId: peerId) {
+        if let limit = cloudReadLimits?[peerId] {
+            transaction.applyIncomingReadMaxId(MessageId(peerId: peerId, namespace: Namespaces.Message.Cloud, id: limit))
+            transaction.applyMarkUnread(peerId: peerId, namespace: Namespaces.Message.Cloud, value: false, interactive: false)
+        } else if let index = transaction.getTopPeerMessageIndex(peerId: peerId) {
             transaction.applyIncomingReadMaxId(index.id)
         } else {
             let namespace = peerId.namespace == Namespaces.Peer.SecretChat ? Namespaces.Message.SecretIncoming : Namespaces.Message.Cloud

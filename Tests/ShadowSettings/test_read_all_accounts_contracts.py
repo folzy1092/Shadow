@@ -1,0 +1,44 @@
+"""Call-path guards for Shadow's multi-account, explicit server read."""
+from pathlib import Path
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+class ReadAllAccountsContracts(unittest.TestCase):
+    def test_command_is_exposed_independently_and_requires_confirmation(self):
+        actions = (ROOT / "submodules/TelegramCore/Sources/AyuGram/ShadowHeaderButtons.swift").read_text()
+        chat = (ROOT / "submodules/ChatListUI/Sources/ChatListController.swift").read_text()
+        action = (ROOT / "submodules/ChatListUI/Sources/ShadowReadAllAccountsAction.swift").read_text()
+        self.assertIn(".readAllServer, .readAllAccountsServer, .readAllLocal", actions)
+        self.assertIn("case .readAllAccountsServer:\n            ShadowReadAllAccountsAction.shared.present", chat)
+        confirm = action.split('let alert = textAlertController', 1)[1].split('self.confirmation = alert', 1)[0]
+        self.assertIn("targets.count", confirm)
+        self.assertIn('title: "Отмена", action: {}', confirm)
+        self.assertIn("self?.begin(context: context, confirmed: targets", confirm)
+        self.assertEqual(action.count(".shadowReadVisibleChatsExplicitly("), 1)
+        self.assertNotIn("switchToAccount", action)
+
+    def test_revocation_is_fail_closed(self):
+        action = (ROOT / "submodules/ChatListUI/Sources/ShadowReadAllAccountsAction.swift").read_text()
+        for guard in ("primary.account === context.account", "!locked, !readsHeld", "old.running && session.canStart",
+                      "current[record] == identity", "!ShadowHiddenAccounts.contains(target.context.account.peerId)",
+                      "containsSameSession(record, session: identity", "!self.running", "timeout(75.0"):
+            self.assertIn(guard, action)
+
+    def test_engine_never_bulk_clears_failed_or_protected_local_history(self):
+        engine = (ROOT / "submodules/TelegramCore/Sources/TelegramEngine/Messages/ShadowReadAllAccountsMessages.swift").read_text()
+        action = (ROOT / "submodules/ChatListUI/Sources/ShadowReadAllAccountsAction.swift").read_text()
+        for guard in ("canReadDialog(", "isLocked:", "isHidden:", "peerKeepsReadState", "guard canRead()", "timeout(12.0"):
+            self.assertIn(guard, engine)
+        self.assertIn("if case .boolTrue = response", engine)
+        self.assertLess(engine.index("guard success"), engine.index("transaction.applyIncomingReadMaxId(boundary)"))
+        self.assertLess(action.index("shadowVisibleReadBoundaries()"), action.index("let alert = textAlertController("))
+        self.assertIn("boundaries: target.boundaries", action)
+        self.assertEqual(engine.count("maxId: boundary.id"), 2)
+        for prohibited in ("maxId: Int32.max", "markAllChatsAsReadLocally", "readEncryptedHistory", "readMentions"):
+            self.assertNotIn(prohibited, engine)
+
+
+if __name__ == "__main__":
+    unittest.main()

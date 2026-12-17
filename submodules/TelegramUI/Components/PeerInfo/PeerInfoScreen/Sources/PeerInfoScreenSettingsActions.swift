@@ -70,29 +70,11 @@ extension PeerInfoScreenNode {
                 return
             }
             let accountName = self.data?.peer?.compactDisplayTitle ?? "текущего аккаунта"
-            let confirmation = textAlertController(context: self.context, updatedPresentationData: controller.updatedPresentationData, title: "Прочитать на сервере?", text: "Прочтения будут отправлены для всех обычных чатов аккаунта \(accountName). Это действие работает и при включённом призраке.", actions: [
+            let messages = self.context.engine.messages
+            let confirmation = textAlertController(context: self.context, updatedPresentationData: controller.updatedPresentationData, title: "Прочитать на сервере?", text: "Известные сообщения в обычных чатах аккаунта \(accountName) будут отмечены локально. Прочтения отправятся в фоне, когда будет связь. Это действие работает и при включённом призраке.", actions: [
                 TextAlertAction(type: .genericAction, title: "Отмена", action: {}),
-                TextAlertAction(type: .defaultAction, title: "Прочитать", action: { [weak self] in
-                    guard let self else { return }
-                    let progress = OverlayStatusController(theme: self.presentationData.theme, type: .loading(cancelled: nil))
-                    self.controller?.present(progress, in: .window(.root))
-                    self.activeActionDisposable.set((self.context.engine.messages.markAllChatsAsReadOnServerExplicitly()
-                    |> deliverOnMainQueue).startStrict(next: { [weak self, weak progress] result in
-                        progress?.dismiss()
-                        guard let self else { return }
-                        let text: String
-                        if result.failed == 0 {
-                            text = "Готово. Сервер подтвердил прочтение для \(result.succeeded) чатов."
-                        } else {
-                            text = "Сервер подтвердил \(result.succeeded) чатов. Не удалось обработать: \(result.failed). Проверьте соединение и повторите попытку."
-                        }
-                        let resultAlert = textAlertController(context: self.context, updatedPresentationData: self.controller?.updatedPresentationData, title: "Прочтение завершено", text: text, actions: [
-                            TextAlertAction(type: .defaultAction, title: self.presentationData.strings.Common_OK, action: {})
-                        ])
-                        Queue.mainQueue().after(0.1) { [weak self] in
-                            self?.controller?.present(resultAlert, in: .window(.root))
-                        }
-                    }))
+                TextAlertAction(type: .defaultAction, title: "Прочитать", action: {
+                    let _ = messages.markAllChatsAsReadOnServerExplicitly().startStandalone()
                 })
             ])
             Queue.mainQueue().async { [weak controller] in

@@ -23,15 +23,46 @@ class ShadowPrivacyFeatures(unittest.TestCase):
         self.assertIn("messages.readDiscussion", explicit)
         self.assertNotIn("suppressReadReceipts", explicit)
 
-    def test_server_read_all_uses_server_boundary_and_reports_result(self):
-        engine = (CORE / "TelegramEngine/Messages/TelegramEngineMessages.swift").read_text()
+    def test_server_read_all_confirms_without_holding_open_progress(self):
         action = (UI / "Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoScreenSettingsActions.swift").read_text()
+        read_all = action.split("case .markAllReadOnServer:", 1)[1].split("case .profile:", 1)[0]
+        self.assertIn("let messages = self.context.engine.messages", read_all)
+        self.assertIn('title: "Отмена", action: {}', read_all)
+        self.assertIn("messages.markAllChatsAsReadOnServerExplicitly().startStandalone()", read_all)
+        self.assertNotIn("OverlayStatusController", read_all)
+        self.assertNotIn("activeActionDisposable", read_all)
+        self.assertNotIn("Сервер подтвердил", read_all)
+
+    def test_server_read_all_uses_a_bounded_account_queue(self):
+        engine = (CORE / "TelegramEngine/Messages/TelegramEngineMessages.swift").read_text()
+        worker = (CORE / "State/ShadowExplicitHistoryReads.swift").read_text()
+        manager = (CORE / "State/AccountTaskManager.swift").read_text()
         read_all = engine.split("public func markAllChatsAsReadOnServerExplicitly", 1)[1].split("public func getRelativeUnreadChatListIndex", 1)[0]
-        self.assertIn("maxId: Int32.max - 1", read_all)
-        self.assertIn("let batchSize = 16", read_all)
-        self.assertIn("_internal_markAllChatsAsReadLocally", read_all)
-        self.assertIn('title: "Прочтение завершено"', action)
-        self.assertIn("result.failed", action)
+        self.assertIn("self.account.postbox.transaction", read_all)
+        self.assertIn("enqueueShadowExplicitHistoryReads(transaction: transaction)", read_all)
+        self.assertIn('ValueBoxKey("shadow.explicit-history-reads.v1")', worker)
+        self.assertIn("cloudReadLimits: bounds", worker)
+        self.assertIn("topId > 0, topId < Int32.max - 1", worker)
+        self.assertIn("item.maxId > 0, item.maxId < Int32.max - 1", worker)
+        self.assertIn("maxId: item.maxId", worker)
+        self.assertIn("peerId.namespace != Namespaces.Peer.SecretChat", worker)
+        self.assertIn("peerKeepsReadState(peer)", worker)
+        self.assertIn("readStateRequestRetryingTransientErrors(", worker)
+        self.assertIn("postbox.preferencesView(keys: [shadowExplicitHistoryReadKey])", worker)
+        self.assertIn("managedShadowExplicitHistoryReads(postbox: postbox", manager)
+        self.assertIn("self.pushes.count >= 16", worker)
+        self.assertNotIn("readMentions", worker)
+        self.assertNotIn("updateAyuGramSettings", worker)
+
+    def test_old_ack_does_not_remove_new_boundary_or_count_refusal_as_success(self):
+        worker = (CORE / "State/ShadowExplicitHistoryReads.swift").read_text()
+        self.assertIn("mutating func finish(", worker)
+        finish = worker.split("mutating func finish(", 1)[1].split("private func shadowExplicitHistoryReadQueue", 1)[0]
+        self.assertIn("self.items.firstIndex(of: item)", finish)
+        self.assertIn("if accepted {", finish)
+        self.assertIn("self.items.remove(at: index)", finish)
+        self.assertIn("self.items[index].refused = true", finish)
+        self.assertIn("items.filter { !$0.refused }", worker)
 
     def test_main_settings_has_both_actions(self):
         source = (UI / "Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoSettingsItems.swift").read_text()

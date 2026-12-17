@@ -22,6 +22,7 @@ public enum ShadowHeaderAction: String, CaseIterable {
     case compose
     case search
     case readAllServer
+    case readAllAccountsServer
     case readAllLocal
     case readFolder
     case toggleHideOnline
@@ -61,6 +62,7 @@ public enum ShadowHeaderAction: String, CaseIterable {
         case .compose: return "Написать сообщение"
         case .search: return "Поиск"
         case .readAllServer: return "Прочитать все (на сервере)"
+        case .readAllAccountsServer: return "Прочитать на сервере на всех аккаунтах"
         case .readAllLocal: return "Прочитать все (локально)"
         case .readFolder: return "Прочитать текущую папку"
         case .toggleHideOnline: return "Скрывать онлайн вкл/выкл"
@@ -91,7 +93,7 @@ public enum ShadowHeaderAction: String, CaseIterable {
     public static let selectable: [ShadowHeaderAction] = [
         .setting, .openProfile, .sendGift, .edit, .compose, .newStory, .search,
         .ghostMode, .ghostSettings,
-        .readAllServer, .readAllLocal, .readFolder,
+        .readAllServer, .readAllAccountsServer, .readAllLocal, .readFolder,
         .savedMessages, .archive, .deletedArchive, .editedArchive,
         .shadowSettings, .quickReplies, .lockApp, .switchAccount,
         .proxy, .nightMode, .storage, .customLink

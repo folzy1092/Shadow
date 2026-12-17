@@ -8536,6 +8536,8 @@ private func shadowHeaderButtonIcon(_ button: ShadowHeaderButton, context: Accou
         return ("sf:magnifyingglass", false)
     case .readAllServer:
         return ("sf:checkmark.circle", false)
+    case .readAllAccountsServer:
+        return ("sf:person.2", false)
     case .readAllLocal:
         return ("sf:checkmark.shield", false)
     case .readFolder:
@@ -8837,6 +8839,12 @@ extension ChatListControllerImpl {
                 })
             ])
             self.present(alert, in: .window(.root))
+        case .readAllAccountsServer:
+            ShadowReadAllAccountsAction.shared.present(context: context, show: { [weak self] controller in
+                self?.present(controller, in: .window(.root))
+            }, toast: { [weak self] text in
+                self?.shadowHeaderToast(text)
+            })
         case .readAllLocal:
             let _ = context.engine.messages.markAllChatsAsReadLocally(items: [(.root, nil), (.archive, nil)]).startStandalone()
             self.shadowHeaderToast("Все чаты прочитаны локально. Сервер об этом не знает.")
