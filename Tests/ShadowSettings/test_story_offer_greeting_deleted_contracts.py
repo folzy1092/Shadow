@@ -14,7 +14,7 @@ class StoryGhostOfferContracts(unittest.TestCase):
     def test_offer_runs_only_with_ghost_off(self):
         stories = read("TelegramUI/Components/Stories/StoryContainerScreen/Sources/OpenStories.swift")
         self.assertIn("if ayuSettings.offerGhostBeforeStories, !ayuSettings.ghostMode, peerId != context.account.peerId {", stories)
-        # Two stacked buttons: «Включить призрака» on top, «Смотреть так» below.
+        # Preserve the order of the two viewing actions above Cancel.
         self.assertIn('title: "Включить призрака"', stories)
         self.assertIn('title: "Смотреть так"', stories)
         self.assertLess(stories.index('title: "Включить призрака"'), stories.index('title: "Смотреть так"'))
@@ -22,6 +22,24 @@ class StoryGhostOfferContracts(unittest.TestCase):
         self.assertIn("ShadowStoryGhostSession.begin(context: context", stories)
         # Checked before the older "hide this view?" prompt.
         self.assertLess(stories.index("offerGhostBeforeStories"), stories.index("effectiveAskBeforeStoryView, !ayuSettings.effectiveHideStoryViews"))
+
+    def test_story_warning_uses_the_account_that_opens_the_viewer(self):
+        stories = read("TelegramUI/Components/Stories/StoryContainerScreen/Sources/OpenStories.swift")
+        gate = stories.split("static func openPeerStoriesCustom(", 1)[1].split(
+            "private static func openPeerStoriesCustomProceed(", 1
+        )[0]
+        self.assertIn("let ayuSettings = currentAyuGramSettings(accountId: context.account.id)", gate)
+        self.assertNotIn("ayuGramSettingsCurrent", gate)
+
+    def test_each_warning_offers_an_explicit_cancel_without_opening(self):
+        stories = read("TelegramUI/Components/Stories/StoryContainerScreen/Sources/OpenStories.swift")
+        alerts = stories.split("let alertController = standardTextAlertController(")[1:]
+        self.assertEqual(len(alerts), 2)
+        for block in alerts:
+            actions = block.split("parentController.present(alertController", 1)[0]
+            self.assertIn('title: "Смотреть так"', actions)
+            self.assertIn("title: presentationData.strings.Common_Cancel, action: {}", actions)
+            self.assertIn("actionLayout: .vertical", actions)
 
     def test_toggle_is_on_the_ghost_screen(self):
         hub = read("SettingsUI/Sources/AyuGramSettingsController.swift")

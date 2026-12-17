@@ -180,7 +180,8 @@ public extension StoryContainerScreen {
         // hideStoryViews is already on. Gated by Ghost Mode via
         // effectiveAskBeforeStoryView/effectiveHideStoryViews — with the master
         // switch off, this prompt never appears regardless of the raw toggles.
-        let ayuSettings = ayuGramSettingsCurrent
+        // The account opening the story may differ from the current root UI during a switch.
+        let ayuSettings = currentAyuGramSettings(accountId: context.account.id)
         // Shadow: with Ghost Mode off the author would see the view; offer to
         // turn Ghost Mode on (with story views hidden) first.
         if ayuSettings.offerGhostBeforeStories, !ayuSettings.ghostMode, peerId != context.account.peerId {
@@ -220,7 +221,8 @@ public extension StoryContainerScreen {
                     }),
                     TextAlertAction(type: .genericAction, title: "Смотреть так", action: {
                         proceed(nil)
-                    })
+                    }),
+                    TextAlertAction(type: .genericAction, title: presentationData.strings.Common_Cancel, action: {})
                 ],
                 actionLayout: .vertical
             )
@@ -254,7 +256,7 @@ public extension StoryContainerScreen {
                 title: nil,
                 text: "Вы собираетесь просмотреть историю.\n\nСкрыть просмотр истории?",
                 actions: [
-                    TextAlertAction(type: .genericAction, title: "Нет", action: {
+                    TextAlertAction(type: .genericAction, title: "Смотреть так", action: {
                         proceed()
                     }),
                     TextAlertAction(type: .defaultAction, title: "Да, скрыть", action: {
@@ -265,8 +267,10 @@ public extension StoryContainerScreen {
                         }).start(completed: {
                             proceed()
                         })
-                    })
-                ]
+                    }),
+                    TextAlertAction(type: .genericAction, title: presentationData.strings.Common_Cancel, action: {})
+                ],
+                actionLayout: .vertical
             )
             parentController.present(alertController, in: .window(.root))
             return
