@@ -18,13 +18,16 @@ public struct ShadowAdMarkers: Equatable {
         self.patterns = patterns
     }
 
+    fileprivate static let legacyEridPattern = #"(?<![a-z0-9])erid\s*[:=]?\s*[a-z0-9]{6,}"#
+    fileprivate static let separatedEridPattern = #"(?<![a-z0-9_])erid(?:\s*[:=]\s*|\s+)[a-z0-9]{6,}(?![a-z0-9_])"#
+
     // Referral links (`?start=`, `?ref=`) are deliberately not markers: people
     // share useful bots with their own referral link (Folzy, 2026-10-08).
     // "По вопросам рекламы: @…" footers are not markers either: almost every
     // channel puts one under ordinary posts.
     public static let builtIn = ShadowAdMarkers(version: 1, patterns: [
         // erid: 2VtzqwJFKdP / ?erid=LjN8K… — the ad registry token.
-        "(?<![a-z0-9])erid\\s*[:=]?\\s*[a-z0-9]{6,}",
+        separatedEridPattern,
         // "Реклама. ООО «Ромашка»", "Рекламодатель: ИП Иванов".
         "(реклама|рекламодатель)\\s*[.:,|\\-–—]?\\s*[«\"]?\\s*(ооо|оао|пао|зао|нао|ао|ип)(?![а-яё])",
         // The advertiser's ИНН (10 or 12 digits).
@@ -80,7 +83,10 @@ public final class ShadowAdMatcher {
 
     public init(markers: ShadowAdMarkers) {
         self.expressions = markers.patterns.compactMap { pattern in
-            return try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive])
+            // The old built-in rule also shipped in the downloaded/cached list.
+            // Replace only that exact rule: a joined word/URL slug is not an erid label.
+            let expression = pattern == ShadowAdMarkers.legacyEridPattern ? ShadowAdMarkers.separatedEridPattern : pattern
+            return try? NSRegularExpression(pattern: expression, options: [.caseInsensitive])
         }
     }
 

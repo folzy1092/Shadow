@@ -466,14 +466,27 @@ internal final class EngineTextDragAndDrop: NSObject, UIDragInteractionDelegate,
         return context
     }
 
+    /// Filter before asking the provider to load anything: Files may advertise a document as a
+    /// string as well as a file. This interaction only inserts text, never attaches a document.
+    private static func textProviders(in session: UIDropSession) -> [NSItemProvider] {
+        let providers = session.items.map(\.itemProvider)
+        guard session.localDragSession == nil else { return providers }
+        return providers.filter { !ShadowTextDropPolicy.isFileProvider($0) }
+    }
+
     func dropInteraction(_ interaction: UIDropInteraction, canHandle session: UIDropSession) -> Bool {
         guard let editor, editor.engine.isEditable else { return false }
-        return session.hasItemsConforming(toTypeIdentifiers: Self.acceptedTypes)
-            || session.canLoadObjects(ofClass: NSString.self)
+        return Self.textProviders(in: session).contains { provider in
+            Self.acceptedTypes.contains { provider.hasItemConformingToTypeIdentifier($0) }
+                || provider.canLoadObject(ofClass: NSString.self)
+        }
     }
 
     func dropInteraction(_ interaction: UIDropInteraction, sessionDidUpdate session: UIDropSession) -> UIDropProposal {
-        guard let editor else { return UIDropProposal(operation: .cancel) }
+        guard let editor, self.dropInteraction(interaction, canHandle: session) else {
+            hideDropCaret()
+            return UIDropProposal(operation: .cancel)
+        }
         let point = session.location(in: editor.engine)
         let context = localContext(of: session)
         let moving = context.flatMap { editor.document == $0.documentAtLift ? $0 : nil }
@@ -497,14 +510,15 @@ internal final class EngineTextDragAndDrop: NSObject, UIDragInteractionDelegate,
 
     func dropInteraction(_ interaction: UIDropInteraction, performDrop session: UIDropSession) {
         hideDropCaret()
-        guard let editor, let target = editor.flatOffset(closestTo: session.location(in: editor.engine)) else { return }
+        guard let editor, self.dropInteraction(interaction, canHandle: session),
+              let target = editor.flatOffset(closestTo: session.location(in: editor.engine)) else { return }
         if let context = localContext(of: session) {
             context.consumedByDrop = true
             editor.performLocalMove(context, toFlatOffset: target)
             return
         }
         Self.loadSource(from: session) { [weak editor] source in
-            guard let editor, let source else { return }
+            guard let editor, editor.engine.isEditable, let source else { return }
             // The items load asynchronously: the target is re-checked against the document as it is
             // NOW (still inside it, still on a role holding text) before anything lands.
             let length = editor.engine.attributedBlocks.reduce(0) { $0 + $1.length }
@@ -516,7 +530,7 @@ internal final class EngineTextDragAndDrop: NSObject, UIDragInteractionDelegate,
     /// Reads a drop session's items into a paste source, on the main queue: the editor's fragment
     /// when every item carries one, else the items' plain text joined by newlines (RTF read as text).
     static func loadSource(from session: UIDropSession, completion: @escaping (EnginePasteSource?) -> Void) {
-        let providers = session.items.map(\.itemProvider)
+        let providers = Self.textProviders(in: session)
         guard !providers.isEmpty else { return completion(nil) }
         let results = EngineDropLoadResults(count: providers.count)
         var hasRichText = false
