@@ -44,6 +44,31 @@ struct AdFilterTests {
         check(!ad("Рекламная пауза на ТВ стала длиннее"), "Рекламная пауза")
         check(!ad(""), "Empty text")
 
+        // A joined erid-prefix is not a label. Ordinary broadcast posts with
+        // these captions, hidden links or buttons must not disappear as ads.
+        let ordinaryEridPrefix = [
+            ["Новый астрономический архив: EridanusArchive"],
+            ["Выпуск в закрытом канале", "https://t.me/eridanusarchive"],
+            ["Смотреть отчёт", "https://eridanusarchive.example/news"],
+            ["Обычная ссылка", "https://example.com/eridanusarchive"],
+            ["Тег", "https://example.com/read?source_erid=2VtzqwJFKdP"]
+        ]
+        for texts in ordinaryEridPrefix {
+            check(!matcher.isAd(texts: texts), "Ordinary erid-prefix is not an ad")
+        }
+        check(ad("Метка: ERID = 2VtzqwJFKdP"), "Explicit case-insensitive ERID assignment")
+        check(ad("Метка: erid:\n2VtzqwJFKdP"), "Explicit ERID across a line break")
+
+        // Old marker files still exist both on the server and in the disk cache.
+        let cachedV1 = ##"{"version":1,"patterns":[{"regex":"(?<![a-z0-9])erid\\s*[:=]?\\s*[a-z0-9]{6,}"},"#реклама"]}"##
+        let cachedMatcher = ShadowAdMatcher(markers: ShadowAdMarkers.parse(Data(cachedV1.utf8))!)
+        for texts in ordinaryEridPrefix {
+            check(!cachedMatcher.isAd(texts: texts), "Cached v1 must not hide an ordinary erid-prefix")
+        }
+        check(cachedMatcher.isAd(texts: ["https://example.com/?erid=2VtzqwJFKdP"]), "Cached v1 keeps genuine URL marking")
+        check(cachedMatcher.isAd(texts: ["erid 2VtzqwJFKdP"]), "Cached v1 keeps the space-separated label")
+        check(cachedMatcher.isAd(texts: ["#реклама"]), "Unrelated remote rules unchanged")
+
         // Remote file.
         let objects = """
         {"version": 3, "patterns": [{"regex": "erid", "note": "token"}, "#реклама", "(broken", "  "]}

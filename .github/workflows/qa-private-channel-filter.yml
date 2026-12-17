@@ -1,0 +1,38 @@
+name: QA private channel ad filter
+
+on:
+  push:
+    branches: [shadow-private-channel-filter-qa]
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Prove the existing rule reproduces the false positive
+        shell: bash
+        run: |
+          source=submodules/TelegramCore/Sources/AyuGram/ShadowAdFilter.swift
+          test=Tests/ShadowSettings/AdFilterTests.swift
+          git show "HEAD^:$source" > "$RUNNER_TEMP/OldFilter.swift"
+          xcrun swiftc -warnings-as-errors "$RUNNER_TEMP/OldFilter.swift" "$test" -o "$RUNNER_TEMP/old-filter"
+          if "$RUNNER_TEMP/old-filter" > "$RUNNER_TEMP/old-filter.log" 2>&1; then
+            echo "Baseline unexpectedly passed"
+            exit 1
+          fi
+          grep -F 'Ordinary erid-prefix is not an ad' "$RUNNER_TEMP/old-filter.log"
+      - name: Re-run the exact matcher with ordinary drafts, cached rules and real labels
+        shell: bash
+        run: |
+          xcrun swiftc -warnings-as-errors submodules/TelegramCore/Sources/AyuGram/ShadowAdFilter.swift \
+            Tests/ShadowSettings/AdFilterTests.swift -o "$RUNNER_TEMP/ad-filter"
+          "$RUNNER_TEMP/ad-filter"
+          python3 -B -m unittest discover -s Tests/ShadowSettings -p 'test_*.py'
+          python3 -B -m unittest discover -s Tests/ShadowVisualSettings -p 'test_*.py'
