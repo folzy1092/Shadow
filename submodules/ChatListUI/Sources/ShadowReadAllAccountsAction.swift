@@ -77,7 +77,7 @@ final class ShadowReadAllAccountsAction {
     private let authorization = MetaDisposable()
     private var checking = false
     private var running = false
-    private weak var confirmation: AlertController?
+    private weak var confirmation: ViewController?
 
     private func session(_ context: AccountContext) -> Signal<Session, NoError> {
         let shared = context.sharedContext
