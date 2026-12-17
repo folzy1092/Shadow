@@ -52,6 +52,48 @@ public struct ShadowMessageFilter: Codable, Equatable {
         return NSRegularExpression.escapedPattern(for: text)
     }
 
+    /// Keeps normal increasing IDs and reuses a positive gap when there is
+    /// no larger ID left.
+    public static func nextId(in filters: [ShadowMessageFilter]) -> Int64? {
+        let occupied = Set(filters.lazy.map { $0.id }.filter { $0 > 0 })
+        let latest = occupied.max() ?? 0
+        if latest < Int64.max {
+            return latest + 1
+        }
+        return self.firstFreeId(in: occupied, startingAt: 1)
+    }
+
+    /// Keep expressions, toggles, order and the first occurrence of every
+    /// valid ID. Repeated IDs must not make an edit or delete affect another row.
+    public static func normalizingIds(_ filters: [ShadowMessageFilter]) -> [ShadowMessageFilter] {
+        var occupied = Set(filters.lazy.map { $0.id }.filter { $0 > 0 })
+        var seen = Set<Int64>()
+        var candidate: Int64 = 1
+        return filters.map { filter in
+            if filter.id > 0 && seen.insert(filter.id).inserted {
+                return filter
+            }
+            guard let id = self.firstFreeId(in: occupied, startingAt: candidate) else {
+                // A finite in-memory list cannot occupy every positive Int64.
+                return filter
+            }
+            occupied.insert(id)
+            candidate = id
+            var repaired = filter
+            repaired.id = id
+            return repaired
+        }
+    }
+
+    private static func firstFreeId(in occupied: Set<Int64>, startingAt start: Int64) -> Int64? {
+        var candidate = start
+        while occupied.contains(candidate) {
+            guard candidate < Int64.max else { return nil }
+            candidate += 1
+        }
+        return candidate
+    }
+
     public static func migrated(phrases: [String]) -> [ShadowMessageFilter] {
         var result: [ShadowMessageFilter] = []
         for phrase in phrases {

@@ -231,7 +231,7 @@ public enum ShadowSettingsTransfer {
                 case "spoofProfilePhoneValue": updated.spoofProfilePhoneValue = text
                 case "messageFilters":
                     if let filters: [ShadowMessageFilter] = ShadowSettingsTransfer.decodeJSON(text) {
-                        updated.messageFilters = filters
+                        updated.messageFilters = ShadowMessageFilter.normalizingIds(filters)
                     }
                 case "shadowBannedPeerIds":
                     if let ids: [Int64] = ShadowSettingsTransfer.decodeJSON(text) {

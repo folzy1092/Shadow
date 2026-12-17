@@ -805,7 +805,7 @@ public struct AyuGramSettings: Codable, Equatable {
         self.customProfileBackgroundForSettings = customProfileBackgroundForSettings
         self.customProfileBackgroundFromAvatar = customProfileBackgroundFromAvatar
         self.chatPrivacyRules = chatPrivacyRules.filter { !$0.value.isDefault }
-        self.messageFilters = messageFilters
+        self.messageFilters = ShadowMessageFilter.normalizingIds(messageFilters)
         self.messageFilterShowPlaceholder = messageFilterShowPlaceholder
         self.shadowBannedPeerIds = shadowBannedPeerIds
         self.updateChannelBeta = updateChannelBeta
@@ -828,7 +828,7 @@ public struct AyuGramSettings: Codable, Equatable {
             self.chatPrivacyRules = [:]
         }
         if let filters = try? container.decode([ShadowMessageFilter].self, forKey: "messageFiltersV2") {
-            self.messageFilters = filters
+            self.messageFilters = ShadowMessageFilter.normalizingIds(filters)
         } else {
             // Before regex filters: comma-separated plain phrases.
             self.messageFilters = ShadowMessageFilter.migrated(phrases: (try? container.decodeIfPresent([String].self, forKey: "messageFilterPhrases")) ?? [])

@@ -30,6 +30,18 @@ class MessageFiltersContracts(unittest.TestCase):
         self.assertIn("return settings.messageFilterShowPlaceholder", hide)
         self.assertIn("return !settings.messageFilters.isEmpty || !settings.shadowBannedPeerIds.isEmpty || settings.adScope.isEnabled", hide)
 
+    def test_filter_ids_are_allocated_and_normalized_in_one_place(self):
+        edit = read("SettingsUI/Sources/ShadowMessageFilterEditController.swift")
+        self.assertIn("ShadowMessageFilter.nextId(in: current.messageFilters)", edit)
+        self.assertNotIn("current.messageFilters.map { $0.id }.max()", edit)
+        settings = read("TelegramCore/Sources/AyuGram/AyuGramSettings.swift")
+        transfer = read("TelegramCore/Sources/AyuGram/ShadowSettingsTransfer.swift")
+        filters = read("TelegramCore/Sources/AyuGram/ShadowMessageFilters.swift")
+        self.assertIn("ShadowMessageFilter.normalizingIds(filters)", settings)
+        self.assertIn("ShadowMessageFilter.normalizingIds(filters)", transfer)
+        self.assertIn("if latest < Int64.max", filters)
+        self.assertIn("guard candidate < Int64.max", filters)
+
     def test_foundation_suite_compiles_filters(self):
         script = (SUB.parent / "build-system/ci/test_shadow_foundation.py").read_text(encoding="utf-8")
         self.assertIn("Tests/ShadowSettings/MessageFiltersTests.swift", script)

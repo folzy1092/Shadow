@@ -169,7 +169,9 @@ public func shadowMessageFilterEditController(context: AccountContext, filter: S
         }
         let _ = updateAyuGramSettings(postbox: context.account.postbox) { current in
             var current = current
-            let id = filter?.id ?? ((current.messageFilters.map { $0.id }.max() ?? 0) + 1)
+            guard let id = filter?.id ?? ShadowMessageFilter.nextId(in: current.messageFilters) else {
+                return current
+            }
             let updated = ShadowMessageFilter(id: id, expression: state.expression, enabled: state.enabled, caseInsensitive: state.caseInsensitive, reversed: state.reversed)
             if let index = current.messageFilters.firstIndex(where: { $0.id == id }) {
                 current.messageFilters[index] = updated
