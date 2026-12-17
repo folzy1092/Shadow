@@ -1605,43 +1605,74 @@ func openResolvedUrlImpl(
                 dismissInput()
             }
         case let .story(peerId, id):
-            let _ = (context.account.postbox.transaction { transaction -> Bool in
-                if let value = transaction.getStory(id: EngineStoryId(peerId: peerId, id: id)), !value.data.isEmpty {
-                    return true
-                } else {
-                    return false
-                }
-            }
-            |> deliverOnMainQueue).startStandalone(next: { [navigationController] exists in
-                if exists {
-                    let storyContent = SingleStoryContentContextImpl(context: context, storyId: EngineStoryId(peerId: peerId, id: id), readGlobally: true)
-                    let _ = (storyContent.state
-                    |> take(1)
-                    |> deliverOnMainQueue).startStandalone(next: { [weak navigationController] _ in
-                        let transitionIn: StoryContainerScreen.TransitionIn? = nil
-                        
-                        let storyContainerScreen = StoryContainerScreen(
-                            context: context,
-                            content: storyContent,
-                            transitionIn: transitionIn,
-                            transitionOut: { _, _ in
-                                let transitionOut: StoryContainerScreen.TransitionOut? = nil
-                                
-                                return transitionOut
-                            }
-                        )
-                        navigationController?.pushViewController(storyContainerScreen)
-                        completion?()
-                    })
-                } else {
-                    var elevatedLayout = true
-                    if case .chat = urlContext {
-                        elevatedLayout = false
-                    }
-                    present(UndoOverlayController(presentationData: presentationData, content: .universal(animation: "story_expired", scale: 0.066, colors: [:], title: nil, text: presentationData.strings.Story_TooltipExpired, customUndoText: nil, timeout: nil), elevatedLayout: elevatedLayout, animateInAsReplacement: false, action: { _ in
+            let storyId = EngineStoryId(peerId: peerId, id: id)
+            let storyExists = { () -> Signal<Bool, NoError> in
+                return context.account.postbox.transaction { transaction -> Bool in
+                    if let value = transaction.getStory(id: storyId), !value.data.isEmpty {
                         return true
-                    }), nil)
+                    } else {
+                        return false
+                    }
                 }
+                |> deliverOnMainQueue
+            }
+            let showExpired = {
+                var elevatedLayout = true
+                if case .chat = urlContext {
+                    elevatedLayout = false
+                }
+                present(UndoOverlayController(presentationData: presentationData, content: .universal(animation: "story_expired", scale: 0.066, colors: [:], title: nil, text: presentationData.strings.Story_TooltipExpired, customUndoText: nil, timeout: nil), elevatedLayout: elevatedLayout, animateInAsReplacement: false, action: { _ in
+                    return true
+                }), nil)
+            }
+            let openStory = { [weak navigationController] in
+                let storyContent = SingleStoryContentContextImpl(context: context, storyId: storyId, readGlobally: true)
+                let _ = (storyContent.state
+                |> take(1)
+                |> deliverOnMainQueue).startStandalone(next: { [weak navigationController] _ in
+                    let storyContainerScreen = StoryContainerScreen(
+                        context: context,
+                        content: storyContent,
+                        transitionIn: nil,
+                        transitionOut: { _, _ in
+                            return nil
+                        }
+                    )
+                    navigationController?.pushViewController(storyContainerScreen)
+                    completion?()
+                })
+            }
+            let _ = storyExists().startStandalone(next: { [navigationController] exists in
+                guard exists else {
+                    showExpired()
+                    return
+                }
+
+                if StoryContainerScreen.presentShadowStoryLinkWarningIfNeeded(
+                    context: context,
+                    peerId: peerId,
+                    presentationData: presentationData,
+                    present: { present($0, nil) },
+                    onConfirm: { [weak navigationController] in
+                        guard navigationController != nil else {
+                            return
+                        }
+                        // A story can become unavailable while the warning is on screen.
+                        let _ = storyExists().startStandalone(next: { [weak navigationController] stillExists in
+                            guard navigationController != nil else {
+                                return
+                            }
+                            if stillExists {
+                                openStory()
+                            } else {
+                                showExpired()
+                            }
+                        })
+                    }
+                ) {
+                    return
+                }
+                openStory()
             })
         case let .boost(peerId, status, myBoostStatus):
             var dismissedImpl: (() -> Void)?

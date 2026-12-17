@@ -18,6 +18,10 @@ public enum ShadowFeedCollect {
         public var timestamp: Int32
         public var unread: Bool
 
+        public static func newestFirst(_ lhs: Ref, _ rhs: Ref) -> Bool {
+            return MessageIndex(id: lhs.id, timestamp: lhs.timestamp) > MessageIndex(id: rhs.id, timestamp: rhs.timestamp)
+        }
+
         public var postId: String {
             return "\(self.id.peerId.toInt64()):\(self.id.namespace):\(self.id.id)"
         }
@@ -142,12 +146,7 @@ public enum ShadowFeedCollect {
                     return true
                 })
             }
-            refs.sort(by: { lhs, rhs in
-                if lhs.timestamp != rhs.timestamp {
-                    return lhs.timestamp > rhs.timestamp
-                }
-                return lhs.id > rhs.id
-            })
+            refs.sort(by: Ref.newestFirst)
             return refs
         }
     }
@@ -259,17 +258,23 @@ public enum ShadowFeedCollect {
         return ShadowChatStatsCollect.reactionKey(value)
     }
 
-    public static func posts(account: Account, refs: [Ref]) -> Signal<Page, NoError> {
+    public static func posts(account: Account, refs: [Ref], settings: AyuGramSettings) -> Signal<Page, NoError> {
+        let accountPeerId = account.peerId
         return account.postbox.transaction { transaction -> Page in
             var posts: [ShadowFeed.Post] = []
             var sources: [String: MediaSource] = [:]
             for ref in refs {
-                guard let message = transaction.getMessage(ref.id), let peer = transaction.getPeer(ref.id.peerId) else {
+                guard let message = transaction.getMessage(ref.id), let peer = transaction.getPeer(ref.id.peerId),
+                      shadowLocalHideReason(message, settings: settings, accountPeerId: accountPeerId) == nil else {
                     continue
                 }
                 var group = [message]
                 if message.groupingKey != nil, let messages = transaction.getMessageGroup(ref.id), !messages.isEmpty {
-                    group = messages.sorted(by: { $0.id < $1.id })
+                    // The index filters individual messages. Expanding the group must
+                    // not bring a filtered caption or attachment back into the feed.
+                    group = messages.filter {
+                        ShadowFeedCollect.isPost($0) && shadowLocalHideReason($0, settings: settings, accountPeerId: accountPeerId) == nil
+                    }.sorted(by: { $0.id < $1.id })
                 }
                 let textMessage = group.first(where: { !$0.text.isEmpty }) ?? message
                 var media: [ShadowFeed.Media] = []

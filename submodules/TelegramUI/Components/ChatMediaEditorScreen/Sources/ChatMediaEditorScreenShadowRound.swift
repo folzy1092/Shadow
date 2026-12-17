@@ -91,6 +91,13 @@ extension ChatMediaEditorScreen.Node {
         button.setImage(isRound ? shadowRoundVideoIconOn : shadowRoundVideoIconOff, for: .normal)
         button.accessibilityTraits = isRound ? [.button, .selected] : .button
         transition.updateFrame(view: button, frame: frame)
+        self.shadowUpdateRoundButtonVisibility(layout: layout, transition: transition)
+    }
+
+    func shadowUpdateRoundButtonVisibility(layout: ContainerViewLayout, transition: ContainedViewLayoutTransition) {
+        guard let button = self.shadowRoundButton else {
+            return
+        }
         let isHidden = !self.isVideoScrubberShown || self.activeTool != nil || self.isInterfaceHiddenBySwipe || self.isEditingCaption || (layout.inputHeight ?? 0.0) > 0.0 || self.isSending
         transition.updateAlpha(layer: button.layer, alpha: isHidden ? 0.0 : 1.0)
         button.isUserInteractionEnabled = !isHidden
