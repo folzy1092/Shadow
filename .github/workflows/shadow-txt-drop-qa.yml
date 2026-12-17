@@ -1,0 +1,35 @@
+name: QA Shadow TXT drop
+
+on:
+  push:
+    branches: ["shadow-txt-drop-checks"]
+    paths:
+      - ".github/workflows/shadow-txt-drop-qa.yml"
+      - "submodules/TelegramUI/Components/RichTextEditor/**"
+      - "submodules/TelegramUI/Components/Chat/ChatInputTextNode/**"
+      - "Tests/ShadowSettings/*TextDrop*"
+
+permissions:
+  contents: read
+
+jobs:
+  diagnostics:
+    runs-on: macos-15
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify both composer routes without an app or accounts
+        run: |
+          python3 -B -m unittest discover -s Tests/ShadowSettings -p 'test_text_drop_file_contracts.py'
+          xcrun swiftc -frontend -parse 'submodules/TelegramUI/Components/RichTextEditor/Sources/RichTextEngineEditor/RichTextEngineEditorView+DragAndDrop.swift' 'submodules/TelegramUI/Components/Chat/ChatInputTextNode/Sources/ChatInputTextNode.swift'
+      - name: Typecheck the UIKit drop delegate for an iOS Simulator
+        run: |
+          arch=$(uname -m)
+          sdk=$(xcrun --sdk iphonesimulator --show-sdk-path)
+          xcrun --sdk iphonesimulator swiftc -typecheck -warnings-as-errors -sdk "$sdk" -target "${arch}-apple-ios17.0-simulator" 'submodules/TelegramUI/Components/RichTextEditor/Sources/RichTextEditorUIKit/ShadowTextDropPolicy.swift'
+      - name: Run exact Swift classifier and synthetic item providers without loading their contents
+        run: |
+          xcrun swiftc -warnings-as-errors 'submodules/TelegramUI/Components/RichTextEditor/Sources/RichTextEditorUIKit/ShadowTextDropPolicy.swift' Tests/ShadowSettings/TextDropPolicyTests.swift -o "$RUNNER_TEMP/shadow-txt-drop-checks"
+          "$RUNNER_TEMP/shadow-txt-drop-checks"
