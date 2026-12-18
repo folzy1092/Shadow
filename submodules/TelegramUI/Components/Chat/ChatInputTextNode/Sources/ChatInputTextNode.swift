@@ -8,6 +8,7 @@ import MessageInlineBlockBackgroundView
 import TextFormat
 import AccountContext
 import TextNodeWithEntities
+import RichTextEditorUIKit
 
 public protocol ChatInputTextNodeDelegate: AnyObject {
     func chatInputTextNodeDidUpdateText()
@@ -1029,6 +1030,8 @@ public final class ChatInputTextCollapsedQuoteAttachmentImpl: NSTextAttachment, 
 }
 
 public final class ChatInputTextView: ChatInputTextViewImpl, UITextViewDelegate, NSLayoutManagerDelegate, NSTextStorageDelegate {
+    private let shadowFileDropDelegate = ShadowLegacyTextFileDropDelegate()
+
     public final class Theme: Equatable {
         public final class Quote: Equatable {
             public enum LineStyle: Equatable {
@@ -1306,6 +1309,7 @@ public final class ChatInputTextView: ChatInputTextViewImpl, UITextViewDelegate,
         self.measureInternal = ChatInputTextLegacyInternal()
         
         super.init(frame: CGRect(), textContainer: self.displayInternal.textContainer, disableTiling: disableTiling)
+        self.textDropDelegate = self.shadowFileDropDelegate
         
         self.delegate = self
         self.scrollsToTop = false

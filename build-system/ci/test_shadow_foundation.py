@@ -64,6 +64,7 @@ def main():
         ('activity-online', 'submodules/TelegramCore/Sources/AyuGram/ShadowActivityOnline.swift', 'Tests/ShadowSettings/ActivityOnlineTests.swift'),
         ('upload-tuning', 'submodules/TelegramCore/Sources/AyuGram/ShadowUploadTuning.swift', 'Tests/ShadowSettings/UploadTuningTests.swift'),
         ('pasted-files', 'submodules/TelegramUI/Components/Chat/ChatTextInputPanelNode/Sources/ShadowPastedFiles.swift', 'Tests/ShadowSettings/PastedFilesTests.swift'),
+        ('text-drop-policy', 'submodules/TelegramUI/Components/RichTextEditor/Sources/RichTextEditorUIKit/ShadowTextDropPolicy.swift', 'Tests/ShadowSettings/TextDropPolicyTests.swift'),
         ('self-update', ('submodules/ShadowSelfUpdate/Sources/ShadowProvisioningProfile.swift', 'submodules/ShadowSelfUpdate/Sources/ShadowBundlePreparer.swift', 'submodules/ShadowSelfUpdate/Sources/ShadowLocalTLSIdentity.swift', 'submodules/ShadowSelfUpdate/Sources/ShadowInstallLinks.swift', 'submodules/ShadowSelfUpdate/Sources/ShadowInstallDiagnostics.swift'), 'Tests/ShadowSettings/SelfUpdateTests.swift'),
     ]
     with tempfile.TemporaryDirectory(prefix='shadow-foundation-tests-') as directory:
