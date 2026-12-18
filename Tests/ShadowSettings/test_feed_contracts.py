@@ -80,6 +80,19 @@ class FeedContracts(unittest.TestCase):
         self.assertIn("S.pendingNew = S.pendingNew.filter(keep)", page)
         self.assertIn("fresh.concat(S.posts).sort(newestFirst)", page)
 
+    def test_reaction_refresh_respects_settings_and_the_visible_post(self):
+        controller = read("TelegramUI/Sources/ShadowFeedController.swift")
+        react = controller.split("    private func react(", 1)[1].split("    private func openURL(", 1)[0]
+        self.assertIn("let settings = self.settings", react)
+        self.assertIn("ShadowFeedCollect.posts(account: account, refs: [ref], settings: settings)", react)
+        self.assertIn("self.settings == settings", react)
+        self.assertIn("self.refsById[id]?.id == ref.id", react)
+        self.assertIn("!ShadowChatLockStore.shared.requiresUnlock", react)
+        self.assertIn("!ShadowSpaceStore.shared.isHidden", react)
+        self.assertIn("self.chipPeerIds().contains(ref.id.peerId)", react)
+        self.assertIn("let post = self.absorb(page, allowedIds: [id]).first", react)
+        self.assertNotIn("let post = page.posts.first", react)
+
     @unittest.skipUnless(shutil.which("node"), "Node.js is unavailable")
     def test_actual_page_keeps_equal_second_order_and_drops_hidden_pending_posts(self):
         page = read("TelegramCore/Sources/AyuGram/ShadowFeedPage.swift")
