@@ -1,4 +1,5 @@
 import Foundation
+import CoreGraphics
 
 /// Portrait only. The counter's layout frame ends at the usable right edge (including any
 /// reserved bottom corner), even when there is no selection. In camera review the camera
