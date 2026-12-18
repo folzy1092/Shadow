@@ -13,6 +13,7 @@ def main():
     if compiler is None:
         raise SystemExit('Swift compiler unavailable. Foundation tests were NOT run.')
     cases = [
+        ('round-button-layout', 'submodules/TelegramUI/Components/ChatMediaSend/Sources/ShadowRoundVideoButtonLayout.swift', 'Tests/ShadowSettings/RoundButtonLayoutTests.swift'),
         ('screenshot-anonymizer', 'submodules/TelegramCore/Sources/AyuGram/ShadowScreenshotAnonymizer.swift', 'Tests/ShadowSettings/ScreenshotAnonymizerTests.swift'),
         ('saved-media-files', 'submodules/TelegramCore/Sources/AyuGram/ShadowSavedMediaFiles.swift', 'Tests/ShadowSettings/SavedMediaFilesTests.swift'),
         ('push-diagnostics', 'submodules/TelegramCore/Sources/AyuGram/ShadowPushDiagnostics.swift', 'Tests/ShadowSettings/PushDiagnosticsTests.swift'),

@@ -78,8 +78,11 @@ class RoundVideoInNewGalleryContracts(unittest.TestCase):
         self.assertIn("self.updateMuteButton(layout: layout, safeInsets: safeInsets, transition: transition)\n            self.shadowUpdateRoundVideo(layout: layout, safeInsets: safeInsets, toolbarFrame: editorLayout.toolbarFrame, transition: transition)", screen)
         round_ui = read("TelegramUI/Components/ChatMediaEditorScreen/Sources/ChatMediaEditorScreenShadowRound.swift")
         self.assertIn("store.shadowSetRoundVideo(isRound, for: uniqueId)", round_ui)
-        # In the mute row, left of the selected counter «1», as in the old gallery.
-        self.assertIn("frame = shadowRoundVideoButtonFrame(counterFrame: counterFrame, counterCircleFrame: chatMediaEditorCounterCircleFrame", round_ui)
+        # Reserve real controls, not an imaginary counter when nothing is selected.
+        self.assertIn("counterVisible: self.selectionCounterButton?.occupiesGallerySlot == true", round_ui)
+        self.assertIn("cameraFrame: self.cameraButton?.frame", round_ui)
+        self.assertIn("edgeInset: chatMediaEditorScreenEdgeInset", round_ui)
+        self.assertIn("frame = muteButton.frame.offsetBy", round_ui)
         self.assertIn("self.previewContainerView.layer.mask = mask", round_ui)
         self.assertIn("self.shadowDismissRoundTooltip()", read("TelegramUI/Components/ChatMediaEditorScreen/Sources/ChatMediaEditorScreenMute.swift"))
         self.assertIn("final class ShadowRoundVideoTests", read("TelegramUI/Components/ChatMediaSend/Tests/ShadowRoundVideoTests.swift"))

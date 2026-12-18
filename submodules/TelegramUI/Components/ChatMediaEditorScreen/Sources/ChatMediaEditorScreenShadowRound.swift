@@ -50,8 +50,8 @@ extension ChatMediaEditorScreen.Node {
         return store.shadowIsRoundVideo(self.pageModel.currentItem.uniqueId)
     }
 
-    /// Called right after `updateMuteButton`. Portrait: in the mute button's row, just left of the selected
-    /// counter «1» (where the old gallery had it); landscape: above the mute button. Shown and hidden with the
+    /// Portrait: use the trailing end of the mute row unless the counter or camera occupies it.
+    /// Landscape: stay above the mute button. Shown and hidden with the
     /// mute button (scrubber shown, no tool open, no caption editing or keyboard, not sending).
     func shadowUpdateRoundVideo(layout: ContainerViewLayout, safeInsets: UIEdgeInsets, toolbarFrame: CGRect, transition: ContainedViewLayoutTransition) {
         self.shadowUpdateRoundMask()
@@ -66,7 +66,15 @@ extension ChatMediaEditorScreen.Node {
         let frame: CGRect
         if toolbarSide == nil {
             let counterFrame = chatMediaEditorCounterButtonFrame(size: layout.size, safeInsets: safeInsets, reservedCorners: layout.reservedCorners, toolbarMinY: toolbarFrame.minY, captionBaseHeight: self.captionPanelView?.baseHeight() ?? 0.0, hasVideoHeader: self.subject.isVideo, toolbarSide: nil)
-            frame = shadowRoundVideoButtonFrame(counterFrame: counterFrame, counterCircleFrame: chatMediaEditorCounterCircleFrame, buttonSize: chatMediaEditorMuteButtonSize, spacing: shadowRoundButtonSpacing)
+            frame = shadowRoundVideoButtonFrame(
+                counterFrame: counterFrame,
+                counterCircleFrame: chatMediaEditorCounterCircleFrame,
+                counterVisible: self.selectionCounterButton?.occupiesGallerySlot == true,
+                cameraFrame: self.cameraButton?.frame,
+                edgeInset: chatMediaEditorScreenEdgeInset,
+                buttonSize: chatMediaEditorMuteButtonSize,
+                spacing: shadowRoundButtonSpacing
+            )
         } else if let muteButton = self.muteButton {
             frame = muteButton.frame.offsetBy(dx: 0.0, dy: -(muteButton.frame.height + shadowRoundButtonSpacing))
         } else {

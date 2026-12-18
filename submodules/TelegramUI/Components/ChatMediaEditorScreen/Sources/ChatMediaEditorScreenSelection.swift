@@ -86,12 +86,20 @@ extension ChatMediaEditorScreen.Node {
         }
         let count = model.selectedCount
         if model.isCounterVisible {
-            counterButton.setCount(count, animated: animated && !counterButton.isInternalHidden)
+            let wasHidden = counterButton.isInternalHidden
+            counterButton.setCount(count, animated: animated && !wasHidden)
             counterButton.setInternalHidden(false, animated: animated)
+            if wasHidden, self.shadowRoundButton != nil {
+                self.requestLayout(transition: .immediate)
+            }
         } else {
-            counterButton.setInternalHidden(true, animated: animated, completion: { [weak counterButton] in
-                counterButton?.setOpen(false, animated: false)
-                counterButton?.setCount(count, animated: false)
+            counterButton.setInternalHidden(true, animated: animated, completion: { [weak self, weak counterButton] in
+                guard let counterButton, counterButton.isInternalHidden else { return }
+                counterButton.setOpen(false, animated: false)
+                counterButton.setCount(count, animated: false)
+                if let self, self.shadowRoundButton != nil {
+                    self.requestLayout(transition: .immediate)
+                }
             })
         }
         if !model.isStripOpen {

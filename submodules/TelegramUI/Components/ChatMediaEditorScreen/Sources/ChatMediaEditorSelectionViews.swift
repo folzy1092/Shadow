@@ -266,6 +266,8 @@ final class ChatMediaEditorCounterButton: UIControl {
     private let countLabel: UILabel
     private let crossIconView: UIImageView
     private(set) var isInternalHidden = true
+    // Keep the slot occupied until the counter's disappearing animation actually finishes.
+    var occupiesGallerySlot: Bool { return !self.wrapperView.isHidden }
     private(set) var isOpen = false
     private var count = 0
 

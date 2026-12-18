@@ -145,8 +145,8 @@ final class ShadowRoundVideoTests: XCTestCase {
     func testButtonSitsLeftOfTheSelectedCounter() {
         let counterFrame = CGRect(x: 311.0, y: 600.0, width: 64.0, height: 38.0)
         let circle = CGRect(x: 16.0, y: 1.0, width: 31.0, height: 31.0)
-        let frame = shadowRoundVideoButtonFrame(counterFrame: counterFrame, counterCircleFrame: circle, buttonSize: 40.0, spacing: 8.0)
-        XCTAssertEqual(frame.maxX, counterFrame.minX + circle.minX - 8.0, accuracy: 1e-9)
+        let frame = shadowRoundVideoButtonFrame(counterFrame: counterFrame, counterCircleFrame: circle, counterVisible: true, cameraFrame: nil, edgeInset: 16.0, buttonSize: 40.0, spacing: 8.0)
+        XCTAssertEqual(frame.maxX, counterFrame.minX, accuracy: 1e-9)
         XCTAssertEqual(frame.midY, counterFrame.minY + circle.midY, accuracy: 1e-9)
         XCTAssertEqual(frame.size, CGSize(width: 40.0, height: 40.0))
     }
