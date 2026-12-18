@@ -679,15 +679,18 @@ final class ShadowFeedController: ViewController, WKScriptMessageHandler {
         self.context.engine.messages.setMessageReactions(ids: [ref.id], reactions: reactions)
         // The new counts arrive with the update; rebuild the post shortly after.
         let account = self.context.account
+        let settings = self.settings
         self.actionDisposables.add((Signal<Void, NoError>.single(Void()) |> delay(0.8, queue: Queue.mainQueue())
         |> mapToSignal { _ -> Signal<ShadowFeedCollect.Page, NoError> in
-            return ShadowFeedCollect.posts(account: account, refs: [ref])
+            return ShadowFeedCollect.posts(account: account, refs: [ref], settings: settings)
         }
         |> deliverOnMainQueue).start(next: { [weak self] page in
-            guard let self, let post = page.posts.first else {
+            guard let self,
+                  self.refsById[id]?.id == ref.id,
+                  self.chipPeerIds().contains(ref.id.peerId),
+                  let post = self.absorb(page, allowedIds: [id]).first else {
                 return
             }
-            self.absorb(page)
             self.evaluate("Feed.updateReactions(\(self.encoded(post)))")
         }))
     }
