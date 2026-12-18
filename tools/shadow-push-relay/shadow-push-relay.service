@@ -1,0 +1,19 @@
+[Unit]
+Description=Shadow push relay (Telegram web push -> APNs)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=shadow-push
+WorkingDirectory=/opt/shadow-push-relay
+EnvironmentFile=/etc/shadow-push-relay.env
+ExecStart=/opt/shadow-push-relay/venv/bin/python -I /opt/shadow-push-relay/relay.py
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

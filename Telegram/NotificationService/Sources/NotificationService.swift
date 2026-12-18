@@ -877,17 +877,8 @@ private final class NotificationServiceHandler {
 
         Logger.shared.log("NotificationService \(episode)", "Begin processing payload")
 
-        guard var encryptedPayload = payload["p"] as? String else {
+        guard let incomingPayload = ShadowIncomingNotificationPayload(payload: payload) else {
             Logger.shared.log("NotificationService \(episode)", "Invalid payload 1")
-            return nil
-        }
-        encryptedPayload = encryptedPayload.replacingOccurrences(of: "-", with: "+")
-        encryptedPayload = encryptedPayload.replacingOccurrences(of: "_", with: "/")
-        while encryptedPayload.count % 4 != 0 {
-            encryptedPayload.append("=")
-        }
-        guard let payloadData = Data(base64Encoded: encryptedPayload) else {
-            Logger.shared.log("NotificationService \(episode)", "Invalid payload 2")
             return nil
         }
 
@@ -913,7 +904,7 @@ private final class NotificationServiceHandler {
 //            }
             let shouldSynchronizeState = true//automaticMediaDownloadSettings.energyUsageSettings.synchronizeInBackground
 
-            if let keyId = notificationPayloadKeyId(data: payloadData) {
+            if let keyId = incomingPayload.keyId {
                 outer: for listRecord in records.records {
                     for attribute in listRecord.attributes {
                         if case let .backupData(backupData) = attribute {
@@ -1009,6 +1000,13 @@ private final class NotificationServiceHandler {
 
                         return
                     }
+                    guard let payloadData = incomingPayload.encryptedPayloadData(masterKeyData: notificationsKey.data, log: { Logger.shared.log("NotificationService \(episode)", $0) }) else {
+                        let content = NotificationContent(isLockedMessage: nil)
+                        updateCurrentContent(content)
+                        completed()
+
+                        return
+                    }
                     guard let decryptedPayload = decryptedNotificationPayload(key: notificationsKey, data: payloadData) else {
                         Logger.shared.log("NotificationService \(episode)", "Couldn't decrypt payload")
 
@@ -1018,7 +1016,7 @@ private final class NotificationServiceHandler {
 
                         return
                     }
-                    guard let payloadJson = try? JSONSerialization.jsonObject(with: decryptedPayload, options: []) as? [String: Any] else {
+                    guard let decodedPayloadJson = try? JSONSerialization.jsonObject(with: decryptedPayload, options: []) as? [String: Any] else {
                         Logger.shared.log("NotificationService \(episode)", "Couldn't process payload as JSON")
 
                         let content = NotificationContent(isLockedMessage: nil)
@@ -1027,6 +1025,7 @@ private final class NotificationServiceHandler {
 
                         return
                     }
+                    let payloadJson = incomingPayload.notificationPayload(decoded: decodedPayloadJson)
 
                     Logger.shared.log("NotificationService \(episode)", "Decrypted payload: \(payloadJson)")
 

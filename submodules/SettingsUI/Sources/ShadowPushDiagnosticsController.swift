@@ -125,19 +125,44 @@ func shadowMiscController(context: AccountContext, focus: ShadowSettingsSearchIt
 }
 
 private enum ShadowPushEntry: ItemListNodeEntry {
+    case relayServer(String)
+    case relaySave
+    case relayFooter(String)
     case report(String)
     case token(String)
     case retry
     case help
 
-    var section: ItemListSectionId { return self.stableId }
+    var section: ItemListSectionId {
+        switch self {
+        case .relayServer, .relaySave, .relayFooter: return 0
+        case .report: return 1
+        case .token: return 2
+        case .retry: return 3
+        case .help: return 4
+        }
+    }
     var stableId: Int32 {
-        switch self { case .report: return 0; case .token: return 1; case .retry: return 2; case .help: return 3 }
+        switch self {
+        case .relayServer: return 0
+        case .relaySave: return 1
+        case .relayFooter: return 2
+        case .report: return 3
+        case .token: return 4
+        case .retry: return 5
+        case .help: return 6
+        }
     }
     static func < (lhs: ShadowPushEntry, rhs: ShadowPushEntry) -> Bool { return lhs.stableId < rhs.stableId }
     func item(presentationData: ItemListPresentationData, arguments: Any) -> ListViewItem {
         let arguments = arguments as! ShadowPushArguments
         switch self {
+        case let .relayServer(text):
+            return ItemListSingleLineInputItem(presentationData: presentationData, title: NSAttributedString(), text: text, placeholder: "https://push.example.com", type: .regular(capitalization: false, autocorrection: false), returnKeyType: .done, clearType: .onFocus, sectionId: self.section, textUpdated: arguments.updateRelayServer, action: arguments.saveRelayServer)
+        case .relaySave:
+            return ItemListActionItem(presentationData: presentationData, title: "Сохранить адрес сервера", kind: .generic, alignment: .natural, sectionId: self.section, style: .blocks, action: arguments.saveRelayServer)
+        case let .relayFooter(text):
+            return ItemListTextItem(presentationData: presentationData, text: .plain(text), sectionId: self.section)
         case let .report(text):
             return ItemListTextItem(presentationData: presentationData, text: .plain(text), sectionId: self.section)
         case let .token(text):
@@ -153,9 +178,13 @@ private enum ShadowPushEntry: ItemListNodeEntry {
 private final class ShadowPushArguments {
     let toggleToken: () -> Void
     let retry: () -> Void
-    init(toggleToken: @escaping () -> Void, retry: @escaping () -> Void) {
+    let updateRelayServer: (String) -> Void
+    let saveRelayServer: () -> Void
+    init(toggleToken: @escaping () -> Void, retry: @escaping () -> Void, updateRelayServer: @escaping (String) -> Void, saveRelayServer: @escaping () -> Void) {
         self.toggleToken = toggleToken
         self.retry = retry
+        self.updateRelayServer = updateRelayServer
+        self.saveRelayServer = saveRelayServer
     }
 }
 
@@ -168,6 +197,8 @@ public func shadowPushDiagnosticsController(context: AccountContext) -> ViewCont
             permission.set("\(settings.authorizationStatus) (raw=\(settings.authorizationStatus.rawValue)), alert=\(settings.alertSetting.rawValue), sound=\(settings.soundSetting.rawValue), badge=\(settings.badgeSetting.rawValue)")
         }
     }
+    var relayDraft = ShadowPushRelaySettings.serverUrl ?? ""
+    let relayError = ValuePromise<String?>(nil, ignoreRepeated: true)
     let arguments = ShadowPushArguments(toggleToken: {
         isRevealed.toggle()
         revealed.set(isRevealed)
@@ -176,6 +207,16 @@ public func shadowPushDiagnosticsController(context: AccountContext) -> ViewCont
         ShadowPushDiagnostics.shared.apnsRegistrationCalled()
         UIApplication.shared.registerForRemoteNotifications()
         context.sharedContext.updateNotificationTokensRegistration()
+    }, updateRelayServer: { text in
+        relayDraft = text
+        relayError.set(nil)
+    }, saveRelayServer: {
+        if ShadowPushRelaySettings.setServerUrl(relayDraft) {
+            relayDraft = ShadowPushRelaySettings.serverUrl ?? ""
+            relayError.set(nil)
+        } else {
+            relayError.set("Адрес не сохранён: нужен адрес вида https://домен, без пробелов.")
+        }
     })
     let bundleId = Bundle.main.bundleIdentifier ?? "unknown"
     let entitlements = ShadowCodeSignature.entitlements(executableURL: Bundle.main.executableURL)
@@ -215,10 +256,19 @@ public func shadowPushDiagnosticsController(context: AccountContext) -> ViewCont
         return ActionDisposable { timer.invalidate() }
     }
     refreshPermission()
-    let signal = combineLatest(queue: .mainQueue(), context.sharedContext.presentationData, permission.get(), revealed.get(), ticks)
-    |> map { presentationData, permission, revealed, _ -> (ItemListControllerState, (ItemListNodeState, Any)) in
+    let signal = combineLatest(queue: .mainQueue(), context.sharedContext.presentationData, permission.get(), revealed.get(), ticks, ShadowPushRelaySettings.serverUrlSignal(), relayError.get())
+    |> map { presentationData, permission, revealed, _, relayServerUrl, relayError -> (ItemListControllerState, (ItemListNodeState, Any)) in
         let snapshot = ShadowPushDiagnostics.shared.snapshot(accountId: context.account.id.int64)
         let voip = ShadowPushDiagnostics.shared.snapshot(accountId: context.account.id.int64, tokenType: 9)
+        let webPush = ShadowPushDiagnostics.shared.snapshot(accountId: context.account.id.int64, tokenType: ShadowWebPush.tokenType)
+        let relayFooter: String
+        if let relayError {
+            relayFooter = relayError
+        } else if relayServerUrl == nil {
+            relayFooter = "Сервер уведомлений не задан. Telegram не отправляет Shadow обычные push: без своего сервера уведомления не приходят."
+        } else {
+            relayFooter = "Сервер уведомлений: \(webPush.registration)\nTelegram отправляет зашифрованные уведомления на этот сервер, а он пересылает их на iPhone. Сервер не может их прочитать."
+        }
         let lastNSE = groupAccessible ? UserDefaults(suiteName: appGroup)?.string(forKey: "ShadowPushNSELastEvent") : nil
         let report = """
         Notification permission: \(permission)
@@ -232,6 +282,8 @@ public func shadowPushDiagnosticsController(context: AccountContext) -> ViewCont
         \(snapshot.parameters)
         Telegram VoIP: \(voip.registration)
         \(voip.parameters)
+        Web push (свой сервер): \(webPush.registration)
+        \(webPush.parameters)
         NSE last event (shared storage): \(lastNSE ?? "Не наблюдалось / нет общей группы")
         """
         let token: String
@@ -240,7 +292,7 @@ public func shadowPushDiagnosticsController(context: AccountContext) -> ViewCont
         } else {
             token = "Не получен в этой сессии"
         }
-        let entries: [ShadowPushEntry] = [.report(report), .token(token), .retry, .help]
+        let entries: [ShadowPushEntry] = [.relayServer(relayDraft), .relaySave, .relayFooter(relayFooter), .report(report), .token(token), .retry, .help]
         let state = ItemListControllerState(presentationData: ItemListPresentationData(presentationData), title: .text("Диагностика push"), leftNavigationButton: nil, rightNavigationButton: nil, backNavigationButton: ItemListBackButton(title: presentationData.strings.Common_Back))
         return (state, (ItemListNodeState(presentationData: ItemListPresentationData(presentationData), entries: entries, style: .blocks, animateChanges: false), arguments))
     }

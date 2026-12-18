@@ -2027,16 +2027,31 @@ public final class SharedAccountContextImpl: SharedAccountContext {
         })
         
         let updatedApsToken = self.apsNotificationToken |> distinctUntilChanged(isEqual: { $0 == $1 })
+        // Shadow: the web push subscription registered on the previous pass. Its
+        // endpoint is built from the relay address and the APNs token, so when
+        // either changes (or the address is cleared) the old one is unregistered.
+        var previousWebPush: (serverUrl: String, token: Data)?
         self.registeredNotificationTokensDisposable.set((combineLatest(
             queue: .mainQueue(),
             settings,
             self.activeAccountContexts,
-            updatedApsToken
+            updatedApsToken,
+            ShadowPushRelaySettings.serverUrlSignal()
         )
-        |> mapToSignal { settings, activeAccountsAndInfo, apsNotificationToken -> Signal<(Bool, Data?), NoError> in
+        |> mapToSignal { settings, activeAccountsAndInfo, apsNotificationToken, relayServerUrl -> Signal<(Bool, Data?), NoError> in
             let (primary, activeAccounts, _) = activeAccountsAndInfo
             var appliedApsList: [Signal<NotificationTokenRegistrationResult?, NoError>] = []
             var appliedVoipList: [Signal<Never, NoError>] = []
+            var currentWebPush: (serverUrl: String, token: Data)?
+            if let relayServerUrl, let apsNotificationToken {
+                currentWebPush = (relayServerUrl, apsNotificationToken)
+            }
+            var staleWebPush = previousWebPush
+            if let stale = staleWebPush, let current = currentWebPush, stale.serverUrl == current.serverUrl, stale.token == current.token {
+                staleWebPush = nil
+            }
+            previousWebPush = currentWebPush
+            let webPushSandbox = ShadowPushRelaySettings.apnsSandbox
             var activeProductionUserIds = activeAccounts.map({ $0.1 }).filter({ !$0.account.testingEnvironment }).map({ $0.account.peerId.id })
             var activeTestingUserIds = activeAccounts.map({ $0.1 }).filter({ $0.account.testingEnvironment }).map({ $0.account.peerId.id })
             
@@ -2100,6 +2115,27 @@ public final class SharedAccountContextImpl: SharedAccountContext {
                 
                 appliedApsList.append(Signal<NotificationTokenRegistrationResult?, NoError>.single(nil) |> then(appliedAps |> map(Optional.init)))
                 appliedVoipList.append(appliedVoip)
+
+                // Shadow: web push through the user's relay. Its result is kept out of
+                // `apsTokenRemainsValid`, so a relay failure never invalidates the APNs token.
+                let isActive = activeProductionUserIds.contains(account.account.peerId.id) || activeTestingUserIds.contains(account.account.peerId.id)
+                let otherActiveUserIds = (account.account.testingEnvironment ? activeTestingUserIds : activeProductionUserIds).filter({ $0 != account.account.peerId.id })
+                let otherAllUserIds = (account.account.testingEnvironment ? allTestingUserIds : allProductionUserIds).filter({ $0 != account.account.peerId.id })
+                var webPushUnregistrations: [Signal<Never, NoError>] = []
+                if let stale = staleWebPush {
+                    webPushUnregistrations.append(account.engine.accountData.unregisterNotificationToken(token: stale.token, type: .webPush(serverUrl: stale.serverUrl, sandbox: webPushSandbox), otherAccountUserIds: otherAllUserIds))
+                }
+                if let current = currentWebPush, isActive {
+                    let register = account.engine.accountData.registerNotificationToken(token: current.token, type: .webPush(serverUrl: current.serverUrl, sandbox: webPushSandbox), sandbox: false, otherAccountUserIds: otherActiveUserIds, excludeMutedChats: !settings.includeMuted)
+                    |> ignoreValues
+                    appliedVoipList.append(combineLatest(webPushUnregistrations) |> ignoreValues |> then(register))
+                } else {
+                    if let current = currentWebPush {
+                        webPushUnregistrations.append(account.engine.accountData.unregisterNotificationToken(token: current.token, type: .webPush(serverUrl: current.serverUrl, sandbox: webPushSandbox), otherAccountUserIds: otherAllUserIds))
+                    }
+                    ShadowPushDiagnostics.shared.registrationFinished(accountId: account.account.id.int64, tokenType: ShadowWebPush.tokenType, result: .notRequired)
+                    appliedVoipList.append(combineLatest(webPushUnregistrations) |> ignoreValues)
+                }
             }
             
             let apsTokenRemainsValid = combineLatest(appliedApsList)
