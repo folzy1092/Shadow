@@ -47,8 +47,9 @@ sudo chmod 600 /etc/shadow-push-relay/apns.p8
 ```sh
 SHADOW_APNS_KEY_FILE=/etc/shadow-push-relay/apns.p8
 SHADOW_APNS_KEY_ID=XXXXXXXXXX
-SHADOW_APNS_TEAM_ID=68P6XULRJG
-SHADOW_APNS_TOPIC=app.tisland.shadow
+# Team ID and bundle id of the installed Shadow: Shadow → Разное → Диагностика push
+SHADOW_APNS_TEAM_ID=XXXXXXXXXX
+SHADOW_APNS_TOPIC=<CFBundleIdentifier>
 # Behind a reverse proxy on the same machine:
 SHADOW_RELAY_TRUST_FORWARDED=1
 ```
@@ -78,8 +79,11 @@ push.example.com {
 }
 ```
 
-Then in Shadow: Settings → Shadow → Notifications → «Сервер уведомлений»,
-enter `https://push.example.com`.
+Then in Shadow: Shadow → Разное → Диагностика push → the server address field,
+enter `https://push.example.com`, «Сохранить адрес сервера».
+
+Step-by-step setup (what the owner does, what a server agent does):
+[`docs/shadow-push-relay-setup.md`](../../docs/shadow-push-relay-setup.md).
 
 ## Settings
 
