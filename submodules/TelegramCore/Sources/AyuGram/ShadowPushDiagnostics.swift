@@ -88,7 +88,7 @@ public final class ShadowPushDiagnostics {
     public func apnsRegistrationFailed(error: Error) {
         let error = error as NSError
         self.lock.lock()
-        self.state.apnsStatus = "Ошибка · \(Self.timestamp())\n\(error.domain) (\(error.code))\n\(error.localizedDescription)\n\(error.userInfo)"
+        self.state.apnsStatus = "Ошибка · \(Self.timestamp())\n\(error.domain) (\(error.code))\n\(error.localizedDescription)"
         self.lock.unlock()
     }
 

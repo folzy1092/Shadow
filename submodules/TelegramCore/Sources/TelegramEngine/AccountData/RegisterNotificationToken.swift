@@ -83,7 +83,7 @@ func _internal_registerNotificationToken(account: Account, token: Data, type: No
         |> `catch` { error -> Signal<NotificationTokenRegistrationResult, NoError> in
             let result = NotificationTokenRegistrationResult.rpcError(code: error.errorCode, description: error.errorDescription)
             ShadowPushDiagnostics.shared.registrationFinished(accountId: account.id.int64, tokenType: mappedType, result: result)
-            Logger.shared.log("ShadowPush", "token_type=\(mappedType) \(result.diagnosticDescription)")
+            Logger.shared.log("ShadowPush", "token_type=\(mappedType) RPC \(error.errorCode)")
             return .single(result)
         }
         |> mapToSignal { result -> Signal<NotificationTokenRegistrationResult, NoError> in

@@ -276,8 +276,10 @@ public enum ShadowUpdateCheck {
         if let assets = object["assets"] as? [[String: Any]] {
             for asset in assets {
                 if let name = asset["name"] as? String, name.hasSuffix(".ipa"), let urlString = asset["browser_download_url"] as? String, let url = URL(string: urlString) {
-                    downloadURL = url
-                    break
+                    if downloadURL == nil || name == "Shadow.ipa" {
+                        downloadURL = url
+                    }
+                    if name == "Shadow.ipa" { break }
                 }
             }
         }

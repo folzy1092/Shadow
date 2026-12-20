@@ -231,7 +231,24 @@ public func shadowPushDiagnosticsController(context: AccountContext) -> ViewCont
     let pluginURLs = Bundle.main.builtInPlugInsURL.flatMap { try? FileManager.default.contentsOfDirectory(at: $0, includingPropertiesForKeys: nil) } ?? []
     let services = pluginURLs.compactMap { url -> String? in
         guard let bundle = Bundle(url: url), let ext = bundle.infoDictionary?["NSExtension"] as? [String: Any], ext["NSExtensionPointIdentifier"] as? String == "com.apple.usernotifications.service" else { return nil }
-        return bundle.bundleIdentifier ?? url.lastPathComponent
+        let identifier = bundle.bundleIdentifier ?? url.lastPathComponent
+        let signed = ShadowCodeSignature.entitlements(executableURL: bundle.executableURL)
+        let teamKey = "com.apple.developer.team-identifier"
+        let groupKey = "com.apple.security.application-groups"
+        guard let team = entitlements?[teamKey] as? String,
+              let extensionTeam = signed?[teamKey] as? String else {
+            return identifier + " · подпись не прочитана"
+        }
+        let matches = identifier == bundleId + ".NotificationService"
+            && extensionTeam == team
+            && signed?["application-identifier"] as? String == team + "." + identifier
+            && entitlements?["application-identifier"] as? String == team + "." + bundleId
+            && (signed?[groupKey] as? [String])?.contains(appGroup) == true
+            && (entitlements?[groupKey] as? [String])?.contains(appGroup) == true
+            && ["development", "production"].contains(value("aps-environment"))
+            && groupAccessible
+        let status = matches ? "App ID, команда и группа совпадают" : "проверьте App ID, команду, APNs и группу"
+        return "\(identifier) · \(extensionTeam) · \(status)"
     }
     let staticReport = """
     CFBundleIdentifier: \(bundleId)
@@ -242,6 +259,7 @@ public func shadowPushDiagnosticsController(context: AccountContext) -> ViewCont
     application-groups: \(value("com.apple.security.application-groups"))
     Build: \(ShadowPushDiagnostics.telegramSandbox ? "DEBUG" : "release")
     Telegram appSandbox: \(ShadowPushDiagnostics.telegramSandbox)
+    APNs relay: \(ShadowPushRelaySettings.apnsSandbox ? "Sandbox" : "Production")
     Expected App Group: \(appGroup)
     Shared container accessible: \(groupAccessible)
     NotificationService detected: \(services.isEmpty ? "Нет" : services.joined(separator: ", "))
@@ -267,7 +285,7 @@ public func shadowPushDiagnosticsController(context: AccountContext) -> ViewCont
         } else if relayServerUrl == nil {
             relayFooter = "Сервер уведомлений не задан. Telegram не отправляет Shadow обычные push: без своего сервера уведомления не приходят."
         } else {
-            relayFooter = "Сервер уведомлений: \(webPush.registration)\nTelegram отправляет зашифрованные уведомления на этот сервер, а он пересылает их на iPhone. Сервер не может их прочитать."
+            relayFooter = "Web push: \(webPush.registration)\nОтвет Telegram подтверждает регистрацию только при Bool=true. Доставку проверьте входящим сообщением и по последнему событию NSE."
         }
         let lastNSE = groupAccessible ? UserDefaults(suiteName: appGroup)?.string(forKey: "ShadowPushNSELastEvent") : nil
         let report = """
@@ -284,7 +302,7 @@ public func shadowPushDiagnosticsController(context: AccountContext) -> ViewCont
         \(voip.parameters)
         Web push (свой сервер): \(webPush.registration)
         \(webPush.parameters)
-        NSE last event (shared storage): \(lastNSE ?? "Не наблюдалось / нет общей группы")
+        Последнее событие NSE на устройстве: \(lastNSE ?? "Не наблюдалось / нет общей группы")
         """
         let token: String
         if let data = snapshot.token {

@@ -124,10 +124,10 @@ public final class ShadowSelfUpdater: NSObject {
         return FileManager.default.temporaryDirectory.appendingPathComponent("ShadowUpdate", isDirectory: true)
     }
 
-    // opener shows the itms-services link; keepAwake holds the screen on (and
-    // the app running) while the update is prepared and sent.
-    // Call on the main thread.
-    public func start(ipaURL: URL, build: Int, version: String?, opener: InstallOpener, keepAwake: @escaping () -> Disposable) {
+    private var allowWithoutService = false
+
+    // Call on the main thread. keepAwake holds the screen on during installation.
+    public func start(ipaURL: URL, build: Int, version: String?, allowWithoutService: Bool, opener: InstallOpener, keepAwake: @escaping () -> Disposable) {
         let awake = keepAwake()
         self.queue.async {
             if self.stateValue.isRunning {
@@ -143,9 +143,9 @@ public final class ShadowSelfUpdater: NSObject {
             self.releaseAwake()
             self.keepAwake = awake
             self.setState(State(stage: .downloading(received: 0, total: 0), build: build, signedIPA: nil))
-            // With the extension's own profile, take the build that carries the
-            // notification service extension; builds before it have none (404).
-            if ShadowSigningStore.shared.usableNotificationServiceProfileURL != nil, let pushURL = ShadowNotificationServiceSigning.pushAssetURL(for: ipaURL) {
+            self.allowWithoutService = allowWithoutService
+            // Only split releases need a sibling asset.
+            if build <= 38472, ShadowSigningStore.shared.usableNotificationServiceProfileURL != nil, let pushURL = ShadowNotificationServiceSigning.pushAssetURL(for: ipaURL) {
                 self.download(pushURL, fallback: ipaURL, runId: runId, build: build, version: version)
             } else {
                 self.download(ipaURL, fallback: nil, runId: runId, build: build, version: version)
@@ -263,10 +263,21 @@ public final class ShadowSelfUpdater: NSObject {
             return
         }
 
+        if let problem = store.check() {
+            failRun(UpdateError.signing(problem))
+            return
+        }
         let installed = ShadowBundlePreparer.Installed.current()
+        guard let profile = store.profile, profile.covers(bundleId: installed.bundleId), !profile.isExpired() else {
+            failRun(UpdateError.signing("Нужен действующий профиль установленного приложения."))
+            return
+        }
         var extensionProfiles: [String: URL] = [:]
         if let notificationServiceProfileURL = store.usableNotificationServiceProfileURL {
             extensionProfiles[ShadowNotificationServiceSigning.appexName] = notificationServiceProfileURL
+        } else if store.hasNotificationServiceProfile || !self.queue.sync(execute: { self.allowWithoutService }) {
+            failRun(ShadowBundlePreparer.PrepareError.incompatibleService)
+            return
         }
         let summary: ShadowBundlePreparer.Summary
         do {

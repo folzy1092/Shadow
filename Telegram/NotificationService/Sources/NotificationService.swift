@@ -56,6 +56,37 @@ private func shadowRecordNSEEvent(_ event: String) {
     UserDefaults(suiteName: group)?.set("\(ISO8601DateFormatter().string(from: Date())) · \(event)", forKey: "ShadowPushNSELastEvent")
 }
 
+// Use Telegram's resolved policy when the message is available. During the
+// initial poll we may have only the route, so also check peer/topic defaults.
+private func shadowAllowsPreview(transaction: Transaction, peerId: PeerId, topic: Int64?, messageId: MessageId?) -> Bool {
+    if peerId.namespace == Namespaces.Peer.SecretChat { return false }
+    if let messageId, let message = transaction.getMessage(messageId) {
+        if message.hidesMediaInNotifications || !messagesForNotification(transaction: transaction, id: messageId, alwaysReturnMessage: true).displayContents {
+            return false
+        }
+    }
+    if let topic, let thread = transaction.getMessageHistoryThreadInfo(peerId: peerId, threadId: topic)?.data.get(MessageHistoryThreadData.self),
+       case .hide = thread.notificationSettings.displayPreviews {
+        return false
+    }
+    if let settings = transaction.getPeerNotificationSettings(id: peerId) as? TelegramPeerNotificationSettings {
+        switch settings.displayPreviews {
+        case .hide: return false
+        case .show: return true
+        case .default: break
+        }
+    }
+    let global = (transaction.getPreferencesEntry(key: PreferencesKeys.globalNotifications)?.get(GlobalNotificationSettings.self) ?? GlobalNotificationSettings.defaultSettings).effective
+    if peerId.namespace == Namespaces.Peer.CloudUser { return global.privateChats.displayPreviews }
+    if peerId.namespace == Namespaces.Peer.CloudChannel {
+        guard let channel = transaction.getPeer(peerId) as? TelegramChannel else {
+            return global.channels.displayPreviews && global.groupChats.displayPreviews
+        }
+        if case .broadcast = channel.info { return global.channels.displayPreviews }
+    }
+    return global.groupChats.displayPreviews
+}
+
 private let deviceColorSpace: CGColorSpace = {
     if #available(iOSApplicationExtension 9.3, iOS 9.3, *) {
         if let colorSpace = CGColorSpace(name: CGColorSpace.displayP3) {
@@ -534,6 +565,58 @@ private struct NotificationContent: CustomStringConvertible {
     var senderImage: INImage?
     
     var isLockedMessage: String?
+    // Set only for web messages. Keep the route even if preview text is hidden.
+    var shadowPreviewKey: String?
+
+    mutating func shadowHidePreview() {
+        self.title = nil
+        self.subtitle = nil
+        self.sender = nil
+        self.recipientAccountName = nil
+        self.isLockedMessage = self.isLockedMessage ?? ShadowWebPush.genericBody
+        self.body = self.isLockedMessage
+        self.attachments.removeAll()
+        self.customEmoji.removeAll()
+    }
+
+    mutating func shadowDescribe(_ media: Media?) {
+        guard let key = self.shadowPreviewKey, self.isLockedMessage == nil,
+              self.body != nil, let media else { return }
+        let kind: String
+        var seconds: Int?
+        if media is TelegramMediaImage {
+            kind = "PHOTO"
+        } else if let file = media as? TelegramMediaFile {
+            if file.isVoice {
+                kind = "VOICE"
+                for attribute in file.attributes {
+                    if case let .Audio(_, duration, _, _, _) = attribute {
+                        seconds = duration
+                    }
+                }
+            } else if file.isInstantVideo {
+                kind = "ROUND"
+            } else if file.isSticker {
+                kind = "STICKER"
+            } else if file.isAnimated {
+                kind = "GIF"
+            } else if file.isVideo {
+                kind = "VIDEO"
+            } else if file.isMusic {
+                kind = "MUSIC"
+            } else {
+                kind = "DOC"
+            }
+        } else {
+            return
+        }
+        guard let label = ShadowWebPush.mediaTitle(kind, seconds: seconds) else { return }
+        if self.body == ShadowWebPush.genericBody || self.body == ShadowWebPush.mediaTitle(key) {
+            self.body = label
+        } else if (kind == "VOICE" || kind == "ROUND"), let body = self.body, !body.contains(label) {
+            self.body = label + " · " + body
+        }
+    }
     
     init(isLockedMessage: String?) {
         self.isLockedMessage = isLockedMessage
@@ -616,7 +699,6 @@ private struct NotificationContent: CustomStringConvertible {
     func generate() -> UNNotificationContent {
         var content = UNMutableNotificationContent()
         
-        //Logger.shared.log("NotificationService", "Generating final content: \(self.description)")
 
         let names = NotificationNames(title: self.title, senderName: self.sender?.name, silent: self.silent, recipientAccountName: self.recipientAccountName)
 
@@ -776,7 +858,7 @@ private final class NotificationServiceHandler {
     // budget started ticking; the connection deadline on the poll path counts from here.
     private let startTimestamp = CFAbsoluteTimeGetCurrent()
 
-    init?(queue: Queue, episode: String, updateCurrentContent: @escaping (NotificationContent) -> Void, completed: @escaping () -> Void, requestIdentifier: String, payload: [AnyHashable: Any]) {
+    init?(queue: Queue, episode: String, fallback: @escaping (String) -> Void, updateCurrentContent: @escaping (NotificationContent) -> Void, completed: @escaping () -> Void, requestIdentifier: String, payload: [AnyHashable: Any]) {
         //debug_linker_fail_test()
         self.queue = queue
 
@@ -798,11 +880,16 @@ private final class NotificationServiceHandler {
         let languagesCategory = "ios"
 
         let appGroupName = "group.\(baseAppBundleId)"
-        try! PasscodeEnvironment.shared.configure(PasscodeConfiguration(appGroupIdentifier: appGroupName, processRole: .appExtension))
+        do {
+            try PasscodeEnvironment.shared.configure(PasscodeConfiguration(appGroupIdentifier: appGroupName, processRole: .appExtension))
+        } catch {
+            fallback("общий контейнер недоступен")
+            return nil
+        }
         let maybeAppGroupUrl = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupName)
 
         guard let appGroupUrl = maybeAppGroupUrl else {
-            NSLog("ShadowPush NSE: expected App Group unavailable: %@", appGroupName)
+            fallback("общая группа недоступна")
             return nil
         }
 
@@ -878,7 +965,7 @@ private final class NotificationServiceHandler {
         Logger.shared.log("NotificationService \(episode)", "Begin processing payload")
 
         guard let incomingPayload = ShadowIncomingNotificationPayload(payload: payload) else {
-            Logger.shared.log("NotificationService \(episode)", "Invalid payload 1")
+            fallback("неверный формат уведомления")
             return nil
         }
 
@@ -932,6 +1019,10 @@ private final class NotificationServiceHandler {
             guard let strongSelf = self, let recordId = recordId else {
                 Logger.shared.log("NotificationService \(episode)", "Couldn't find a matching decryption key")
 
+                if incomingPayload.isWebPush {
+                    fallback("нет подходящего аккаунта")
+                    return
+                }
                 let content = NotificationContent(isLockedMessage: nil)
                 updateCurrentContent(content)
                 completed()
@@ -954,6 +1045,10 @@ private final class NotificationServiceHandler {
                 guard let stateManager = stateManager else {
                     Logger.shared.log("NotificationService \(episode)", "Didn't receive stateManager")
 
+                    if incomingPayload.isWebPush {
+                        fallback("нет доступа к данным аккаунта")
+                        return
+                    }
                     let content = NotificationContent(isLockedMessage: nil)
                     updateCurrentContent(content)
                     completed()
@@ -994,6 +1089,10 @@ private final class NotificationServiceHandler {
                     guard let notificationsKey = notificationsKey else {
                         Logger.shared.log("NotificationService \(episode)", "Didn't receive decryption key")
 
+                        if incomingPayload.isWebPush {
+                            fallback("нет ключа уведомлений")
+                            return
+                        }
                         let content = NotificationContent(isLockedMessage: nil)
                         updateCurrentContent(content)
                         completed()
@@ -1001,6 +1100,10 @@ private final class NotificationServiceHandler {
                         return
                     }
                     guard let payloadData = incomingPayload.encryptedPayloadData(masterKeyData: notificationsKey.data, log: { Logger.shared.log("NotificationService \(episode)", $0) }) else {
+                        if incomingPayload.isWebPush {
+                            fallback("не удалось открыть web push")
+                            return
+                        }
                         let content = NotificationContent(isLockedMessage: nil)
                         updateCurrentContent(content)
                         completed()
@@ -1010,6 +1113,10 @@ private final class NotificationServiceHandler {
                     guard let decryptedPayload = decryptedNotificationPayload(key: notificationsKey, data: payloadData) else {
                         Logger.shared.log("NotificationService \(episode)", "Couldn't decrypt payload")
 
+                        if incomingPayload.isWebPush {
+                            fallback("не удалось открыть уведомление")
+                            return
+                        }
                         let content = NotificationContent(isLockedMessage: nil)
                         updateCurrentContent(content)
                         completed()
@@ -1019,6 +1126,10 @@ private final class NotificationServiceHandler {
                     guard let decodedPayloadJson = try? JSONSerialization.jsonObject(with: decryptedPayload, options: []) as? [String: Any] else {
                         Logger.shared.log("NotificationService \(episode)", "Couldn't process payload as JSON")
 
+                        if incomingPayload.isWebPush {
+                            fallback("неизвестный формат данных")
+                            return
+                        }
                         let content = NotificationContent(isLockedMessage: nil)
                         updateCurrentContent(content)
                         completed()
@@ -1027,7 +1138,8 @@ private final class NotificationServiceHandler {
                     }
                     let payloadJson = incomingPayload.notificationPayload(decoded: decodedPayloadJson)
 
-                    Logger.shared.log("NotificationService \(episode)", "Decrypted payload: \(payloadJson)")
+                    let webPush = incomingPayload.isWebPush
+                    let previewKey = payloadJson["loc-key"] as? String ?? ""
 
                     var peerId: PeerId?
                     var messageId: MessageId.Id?
@@ -1160,7 +1272,7 @@ private final class NotificationServiceHandler {
                         action = .call(callData)
                     } else if let groupCallData {
                         action = .groupCall(groupCallData)
-                    } else if let locKey = payloadJson["loc-key"] as? String {
+                    } else if let locKey = payloadJson["loc-key"] as? String, !webPush || ShadowWebPush.isControl(locKey) {
                         switch locKey {
                         case "SESSION_REVOKE":
                             action = .logout
@@ -1234,9 +1346,17 @@ private final class NotificationServiceHandler {
                                 content.body = alert["body"] as? String
                             } else if let alert = aps["alert"] as? String {
                                 content.body = alert
+                            } else if webPush {
+                                content.body = ShadowWebPush.genericBody
                             } else {
                                 completed()
                                 return
+                            }
+                            if webPush {
+                                content.shadowPreviewKey = previewKey
+                                if isLockedMessage != nil || !inAppNotificationSettings.displayPreviews || ShadowWebPush.hiddenPreview(previewKey) || peerId.namespace == Namespaces.Peer.SecretChat {
+                                    content.shadowHidePreview()
+                                }
                             }
 
                             var messageIdValue: MessageId?
@@ -1378,7 +1498,10 @@ private final class NotificationServiceHandler {
                                 }
                             }
 
-                            updateCurrentContent(content)
+                            // Check local preview policy before making web text available on expiry.
+                            if !webPush || storyId != nil {
+                                updateCurrentContent(content)
+                            }
                         } else if let aps = payloadJson["aps"] as? [String: Any], let url = payloadJson["url"] as? String {
                             var content: NotificationContent = NotificationContent(isLockedMessage: nil)
                             content.recipientAccountName = recipientAccountName
@@ -1549,7 +1672,11 @@ private final class NotificationServiceHandler {
                                             return
                                         }
                                         
-                                        let mediaAttachment = notificationMediaAttachment(payloadMedia: mediaAttachment, message: storedMessage)
+                                        let mediaAttachment = content.isLockedMessage == nil ? notificationMediaAttachment(payloadMedia: mediaAttachment, message: storedMessage) : nil
+                                        if webPush, content.body != nil {
+                                            content.shadowDescribe(mediaAttachment)
+                                            updateCurrentContent(content)
+                                        }
 
                                         var fetchMediaSignal: Signal<Data?, NoError> = .single(nil)
                                         if let mediaAttachment {
@@ -1921,7 +2048,6 @@ private final class NotificationServiceHandler {
 
                                                 Logger.shared.log("NotificationService \(episode)", "Unread count: \(value.0), isCurrentAccount: \(isCurrentAccount)")
                                                 
-                                                Logger.shared.log("NotificationService \(episode)", "mediaAttachment: \(String(describing: mediaAttachment)), mediaData: \(String(describing: mediaData?.count))")
 
                                                 if let image = mediaAttachment as? TelegramMediaImage, let resource = largestImageRepresentation(image.representations)?.resource {
                                                     if let mediaData = mediaData {
@@ -2000,7 +2126,6 @@ private final class NotificationServiceHandler {
                                                 
                                                 content.resolvedEmojiFiles = resolvedEmojiFiles
 
-                                                Logger.shared.log("NotificationService \(episode)", "Updating content to \(content)")
 
                                                 if wasDisplayed {
                                                     content = NotificationContent(isLockedMessage: nil)
@@ -2074,9 +2199,17 @@ private final class NotificationServiceHandler {
                                 if interactionAuthorId != nil || messageId != nil {
                                     pollWithUpdatedContent = stateManager.postbox.transaction { transaction -> (NotificationContent, Message?) in
                                         var content = initialContent
-                                        
+                                        if webPush, content.body != nil {
+                                            let topic = (payloadJson["topic_id"] as? String).flatMap(Int64.init)
+                                            if !shadowAllowsPreview(transaction: transaction, peerId: peerId, topic: topic, messageId: messageId) {
+                                                content.shadowHidePreview()
+                                            } else if content.isLockedMessage == nil && content.title == nil {
+                                                content.title = transaction.getPeer(peerId)?.debugDisplayTitle
+                                            }
+                                        }
+
                                         if let interactionAuthorId = interactionAuthorId {
-                                            if inAppNotificationSettings.displayNameOnLockscreen, var peer = transaction.getPeer(interactionAuthorId) {
+                                            if content.isLockedMessage == nil, inAppNotificationSettings.displayNameOnLockscreen, var peer = transaction.getPeer(interactionAuthorId) {
                                                 if let channel = peer as? TelegramChannel, channel.isMonoForum, let linkedMonoforumId = channel.linkedMonoforumId, let mainChannel = transaction.getPeer(linkedMonoforumId) {
                                                     peer = mainChannel
                                                 }
@@ -2121,6 +2254,7 @@ private final class NotificationServiceHandler {
                                             }
                                         }
 
+                                        if webPush { updateCurrentContent(content) }
                                         return (content, nil)
                                     }
                                     |> then(
@@ -2133,8 +2267,18 @@ private final class NotificationServiceHandler {
                                             var content = content
                                             
                                             let storedMessage = messageId.flatMap(transaction.getMessage)
-                                            if let message = storedMessage, !message.containsSecretMedia, !message.attributes.contains(where: { $0 is MediaSpoilerMessageAttribute }) {
-                                                if enableInlineEmoji, let author = message.author {
+                                            if webPush, content.body != nil, let message = storedMessage {
+                                                if message.hidesMediaInNotifications || !messagesForNotification(transaction: transaction, id: message.id, alwaysReturnMessage: true).displayContents {
+                                                    content.shadowHidePreview()
+                                                }
+                                                if content.isLockedMessage == nil, !message.text.isEmpty,
+                                                   content.body == ShadowWebPush.mediaTitle(previewKey) || (previewKey.hasSuffix("_TEXT") && content.body == ShadowWebPush.genericBody) {
+                                                    content.body = message.text
+                                                }
+                                                updateCurrentContent(content)
+                                            }
+                                            if let message = storedMessage, content.isLockedMessage == nil, !message.containsSecretMedia, !message.attributes.contains(where: { $0 is MediaSpoilerMessageAttribute }) {
+                                                if enableInlineEmoji, (!webPush || (content.body != nil && content.body == message.text)), let author = message.author {
                                                     let authorTitle = author.debugDisplayTitle
                                                     var needsPrefix = false
                                                     if message.id.peerId.namespace == Namespaces.Peer.CloudGroup {
@@ -2439,7 +2583,6 @@ private final class NotificationServiceHandler {
                                                 }).start()
                                             }
 
-                                            Logger.shared.log("NotificationService \(episode)", "Updating content to \(content)")
 
                                             updateCurrentContent(content)
 
@@ -2454,7 +2597,7 @@ private final class NotificationServiceHandler {
                                         var content = initialContent
                                         
                                         if let interactionAuthorId = interactionAuthorId {
-                                            if inAppNotificationSettings.displayNameOnLockscreen, var peer = transaction.getPeer(interactionAuthorId) {
+                                            if content.isLockedMessage == nil, inAppNotificationSettings.displayNameOnLockscreen, var peer = transaction.getPeer(interactionAuthorId) {
                                                 if let channel = peer as? TelegramChannel, channel.isMonoForum, let linkedMonoforumId = channel.linkedMonoforumId, let mainChannel = transaction.getPeer(linkedMonoforumId) {
                                                     peer = mainChannel
                                                 }
@@ -2529,7 +2672,6 @@ private final class NotificationServiceHandler {
                                                 content.badge = Int(value.0)
                                             }
                                             Logger.shared.log("NotificationService \(episode)", "Unread count: \(value.0), isCurrentAccount: \(isCurrentAccount)")
-                                            Logger.shared.log("NotificationService \(episode)", "Updating content to \(content)")
 
                                             updateCurrentContent(content)
 
@@ -2567,7 +2709,6 @@ private final class NotificationServiceHandler {
                                 
                                 let completeRemoval: () -> Void = {
                                     let content = NotificationContent(isLockedMessage: nil)
-                                    Logger.shared.log("NotificationService \(episode)", "Updating content to \(content)")
                                     
                                     updateCurrentContent(content)
                                     
@@ -2591,15 +2732,6 @@ private final class NotificationServiceHandler {
                             }
                             |> deliverOn(strongSelf.queue)).start(completed: {
                                 UNUserNotificationCenter.current().getDeliveredNotifications(completionHandler: { notifications in
-                                    let notificationDebugList = notifications.map { notification -> String in
-                                        if let peerIdString = notification.request.content.userInfo["peerId"] as? String, let peerIdValue = Int64(peerIdString), let messageIdString = notification.request.content.userInfo["msg_id"] as? String, let messageIdValue = Int32(messageIdString) {
-                                            return "peerId: \(peerIdValue), messageId: \(messageIdValue)"
-                                        } else {
-                                            return "unknown: \(String(describing: notification.request.content.userInfo))"
-                                        }
-                                    }.joined(separator: "\n")
-                                    Logger.shared.log("NotificationService \(episode)", "Filtering delivered notifications: \(notificationDebugList)")
-                                    
                                     var removeIdentifiers: [String] = []
                                     for notification in notifications {
                                         if let peerIdString = notification.request.content.userInfo["peerId"] as? String, let peerIdValue = Int64(peerIdString), let messageIdString = notification.request.content.userInfo["msg_id"] as? String, let messageIdValue = Int32(messageIdString) {
@@ -2624,7 +2756,6 @@ private final class NotificationServiceHandler {
                                             }
 
                                             Logger.shared.log("NotificationService \(episode)", "Unread count: \(value.0), isCurrentAccount: \(isCurrentAccount)")
-                                            Logger.shared.log("NotificationService \(episode)", "Updating content to \(content)")
 
                                             updateCurrentContent(content)
 
@@ -2678,6 +2809,10 @@ private final class NotificationServiceHandler {
                             })
                         }
                     } else {
+                        if webPush && !ShadowWebPush.isControl(previewKey) {
+                            fallback("нет маршрута сообщения")
+                            return
+                        }
                         let content = NotificationContent(isLockedMessage: nil)
                         updateCurrentContent(content)
 
@@ -2708,81 +2843,52 @@ private final class BoxedNotificationServiceHandler {
 final class NotificationService: UNNotificationServiceExtension {
     private var impl: QueueLocalObject<BoxedNotificationServiceHandler>?
 
-    private var initialContent: UNNotificationContent?
-    private let content = Atomic<NotificationContent?>(value: nil)
-    private var contentHandler: ((UNNotificationContent) -> Void)?
-    private var episode: String?
-    
-    override init() {
-        super.init()
-    }
-    
+    private let finish = Atomic<((String?) -> Void)?>(value: nil)
+
     override func didReceive(_ request: UNNotificationRequest, withContentHandler contentHandler: @escaping (UNNotificationContent) -> Void) {
-        shadowRecordNSEEvent("didReceive")
+        shadowRecordNSEEvent("получено, обработка началась")
         let episode = String(UInt32.random(in: 0 ..< UInt32.max), radix: 16)
-        self.episode = episode
-        
-        self.initialContent = request.content
-        self.contentHandler = contentHandler
-
-        self.impl = nil
-
-        let content = self.content
-
-        self.impl = QueueLocalObject(queue: queue, generate: { [weak self] in
-            return BoxedNotificationServiceHandler(value: NotificationServiceHandler(
-                queue: queue,
-                episode: episode,
-                updateCurrentContent: { value in
-                    let _ = content.swap(value)
-                },
-                completed: {
-                    guard let strongSelf = self else {
-                        return
-                    }
-                    strongSelf.impl = nil
-
-                    if let contentHandler = strongSelf.contentHandler {
-                        Logger.shared.log("NotificationService \(episode)", "Complete handling notification")
-                        
-                        strongSelf.contentHandler = nil
-                        
-                        if let content = content.with({ $0 }) {
-                            shadowRecordNSEEvent("completed: processed content")
-                            contentHandler(content.generate())
-                        } else if let initialContent = strongSelf.initialContent {
-                            shadowRecordNSEEvent("completed: original fallback")
-                            contentHandler(initialContent)
-                        }
-                    } else {
-                        Logger.shared.log("NotificationService \(episode)", "Attempted to repeatedly complete handling notification")
-                    }
-                },
-                requestIdentifier: request.identifier,
-                payload: request.content.userInfo
-            ))
-        })
-    }
-    
-    override func serviceExtensionTimeWillExpire() {
-        shadowRecordNSEEvent("time limit: fallback")
-        // Releasing impl deallocates the handler on its queue, which disposes the in-flight
-        // poll (getDifference/state replay) and drops the keep-alive network connection.
-        // Without this, that work keeps running after the system takes back control and
-        // continues to consume CPU for as long as the extension process stays alive.
-        self.impl = nil
-
-        if let contentHandler = self.contentHandler {
-            self.contentHandler = nil
-            
-            Logger.shared.log("NotificationService \(self.episode ?? "???")", "Completing due to serviceExtensionTimeWillExpire")
-            
-            if let content = self.content.with({ $0 }) {
-                contentHandler(content.generate())
-            } else if let initialContent = self.initialContent {
-                contentHandler(initialContent)
+        let content = Atomic<NotificationContent?>(value: nil)
+        let completion = Atomic<((String?) -> Void)?>(value: nil)
+        let deliver: (String?) -> Void = { [weak self] reason in
+            self?.impl = nil
+            if let value = content.with({ $0 }) {
+                let event: String
+                if value.isLockedMessage != nil {
+                    event = "превью скрыто"
+                } else if value.body == ShadowWebPush.genericBody {
+                    event = "в данных нет превью"
+                } else if value.body == nil {
+                    event = "служебное или уже прочитано"
+                } else {
+                    event = value.attachments.isEmpty ? "текст или тип" : "с вложением"
+                }
+                shadowRecordNSEEvent(reason.map { $0 + " · " + event } ?? event)
+                contentHandler(value.generate())
+            } else {
+                shadowRecordNSEEvent(reason ?? "нет данных для показа")
+                contentHandler(request.content)
             }
         }
+        _ = completion.swap(deliver)
+        self.finish.swap({ reason in completion.swap(nil)?(reason) })?("обработка прервана")
+        self.impl = QueueLocalObject(queue: queue, generate: {
+            let handler = NotificationServiceHandler(
+                queue: queue,
+                episode: episode,
+                fallback: { reason in completion.swap(nil)?(reason) },
+                updateCurrentContent: { value in _ = content.swap(value) },
+                completed: { completion.swap(nil)?(nil) },
+                requestIdentifier: request.identifier,
+                payload: request.content.userInfo
+            )
+            if handler == nil { completion.swap(nil)?("расширение не готово") }
+            return BoxedNotificationServiceHandler(value: handler)
+        })
+    }
+
+    override func serviceExtensionTimeWillExpire() {
+        finish.swap(nil)?("лимит времени")
     }
 }
 

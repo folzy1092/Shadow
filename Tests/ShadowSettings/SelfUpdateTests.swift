@@ -144,6 +144,14 @@ struct SelfUpdateTests {
         if let wildcard, let mainProfile {
             check(ShadowNotificationServiceSigning.problem(with: wildcard, appBundleId: appId, mainProfile: mainProfile, now: signingNow)?.contains("wildcard") == true, "Wildcard is refused: no App Groups")
         }
+        let (_, bareMain) = try makeProfile(appId: appId)
+        if let nseProfile, let mainProfile {
+            check(ShadowNotificationServiceSigning.problem(with: nseProfile, appBundleId: appId, mainProfile: bareMain, now: signingNow) != nil, "Both profiles require the group")
+            let id = mainProfile.applicationIdentifier
+            check(ShadowNotificationServiceSigning.updateProblem(profile: mainProfile, bundleId: appId, installedTeam: mainProfile.teamId, installedId: id, now: signingNow) == nil, "Same identity")
+            check(ShadowNotificationServiceSigning.updateProblem(profile: mainProfile, bundleId: appId, installedTeam: "OLDTEAM", installedId: id, now: signingNow) != nil, "Team change requires separate installation")
+            check(ShadowNotificationServiceSigning.updateProblem(profile: mainProfile, bundleId: appId, installedTeam: mainProfile.teamId, installedId: id + ".other", now: signingNow) != nil, "Mismatched signed App ID")
+        }
         let (_, noGroup) = try makeProfile(appId: appId + ".NotificationService")
         if let noGroup {
             check(ShadowNotificationServiceSigning.problem(with: noGroup, appBundleId: appId, mainProfile: nil, now: signingNow)?.contains("group.app.tisland.shadow") == true, "Profile without the app group is refused")
@@ -160,10 +168,11 @@ struct SelfUpdateTests {
         let pushApp = root.appendingPathComponent("Push/Payload/Telegram.app", isDirectory: true)
         try fileManager.createDirectory(at: pushApp.appendingPathComponent("PlugIns/NotificationService.appex"), withIntermediateDirectories: true)
         try writePlist(["CFBundleIdentifier": "ph.telegra.Telegraph"], pushApp.appendingPathComponent("Info.plist"))
-        try writePlist(["CFBundleIdentifier": "ph.telegra.Telegraph.NotificationService"], pushApp.appendingPathComponent("PlugIns/NotificationService.appex/Info.plist"))
+        try writePlist(["CFBundleIdentifier": "ph.telegra.Telegraph.NotificationService", "NSExtension": ["NSExtensionPointIdentifier": "com.apple.usernotifications.service"]], pushApp.appendingPathComponent("PlugIns/NotificationService.appex/Info.plist"))
         let nseProfileURL = root.appendingPathComponent("signing.NotificationService.mobileprovision")
         try nseData.write(to: nseProfileURL)
         let withoutExtension = ShadowBundlePreparer.Installed(bundleId: appId, plugIns: [], hasWatch: false)
+        try fileManager.moveItem(at: pushApp.appendingPathComponent("PlugIns/NotificationService.appex"), to: pushApp.appendingPathComponent("PlugIns/NotificationServiceExtensionv1.appex"))
         let pushSummary = try ShadowBundlePreparer.prepare(app: pushApp, installed: withoutExtension, profileURL: newProfile, extensionProfiles: [ShadowNotificationServiceSigning.appexName: nseProfileURL])
         check(pushSummary.keptPlugIns == ["NotificationService.appex"], "Extension with its own profile is kept though not installed")
         check(pushSummary.removedPlugIns.isEmpty, "Nothing else removed")
@@ -175,7 +184,11 @@ struct SelfUpdateTests {
         let plainApp = root.appendingPathComponent("Plain/Payload/Telegram.app", isDirectory: true)
         try fileManager.createDirectory(at: plainApp.appendingPathComponent("PlugIns/NotificationService.appex"), withIntermediateDirectories: true)
         try writePlist(["CFBundleIdentifier": "ph.telegra.Telegraph"], plainApp.appendingPathComponent("Info.plist"))
-        try writePlist(["CFBundleIdentifier": "ph.telegra.Telegraph.NotificationService"], plainApp.appendingPathComponent("PlugIns/NotificationService.appex/Info.plist"))
+        try writePlist(["CFBundleIdentifier": "ph.telegra.Telegraph.NotificationService", "NSExtension": ["NSExtensionPointIdentifier": "com.apple.usernotifications.service"]], plainApp.appendingPathComponent("PlugIns/NotificationService.appex/Info.plist"))
+        do {
+            _ = try ShadowBundlePreparer.prepare(app: plainApp, installed: .init(bundleId: appId, plugIns: ["NotificationService.appex"], hasWatch: false), profileURL: newProfile)
+            preconditionFailure("Existing service cannot be silently stripped or use the app profile")
+        } catch ShadowBundlePreparer.PrepareError.incompatibleService {}
         let plainSummary = try ShadowBundlePreparer.prepare(app: plainApp, installed: withoutExtension, profileURL: newProfile)
         check(plainSummary.removedPlugIns == ["NotificationService.appex"], "Extension without a profile is dropped when not installed")
         check(!fileManager.fileExists(atPath: plainApp.appendingPathComponent("PlugIns").path), "Its PlugIns goes away")

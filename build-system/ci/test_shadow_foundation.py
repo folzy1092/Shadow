@@ -16,6 +16,7 @@ def main():
         ('round-button-layout', 'submodules/TelegramUI/Components/ChatMediaSend/Sources/ShadowRoundVideoButtonLayout.swift', 'Tests/ShadowSettings/RoundButtonLayoutTests.swift'),
         ('screenshot-anonymizer', 'submodules/TelegramCore/Sources/AyuGram/ShadowScreenshotAnonymizer.swift', 'Tests/ShadowSettings/ScreenshotAnonymizerTests.swift'),
         ('saved-media-files', 'submodules/TelegramCore/Sources/AyuGram/ShadowSavedMediaFiles.swift', 'Tests/ShadowSettings/SavedMediaFilesTests.swift'),
+        ('web-push-preview', 'submodules/TelegramCore/Sources/AyuGram/ShadowWebPush.swift', 'Tests/ShadowSettings/WebPushPreviewTests.swift'),
         ('push-diagnostics', 'submodules/TelegramCore/Sources/AyuGram/ShadowPushDiagnostics.swift', 'Tests/ShadowSettings/PushDiagnosticsTests.swift'),
         ('code-signature', 'submodules/TelegramCore/Sources/AyuGram/ShadowCodeSignature.swift', 'Tests/ShadowSettings/CodeSignatureTests.swift'),
         ('own-server-presence', 'submodules/TelegramCore/Sources/AyuGram/ShadowOwnServerPresence.swift', 'Tests/ShadowSettings/OwnServerPresenceTests.swift'),

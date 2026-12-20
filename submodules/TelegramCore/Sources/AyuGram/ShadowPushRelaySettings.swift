@@ -37,11 +37,14 @@ public enum ShadowPushRelaySettings {
     }
 
     /// Whether this install's APNs tokens belong to the sandbox environment.
-    /// Decided by the signing profile, not by the build configuration: a release
+    /// Prefer the signed executable. Fall back to the embedded profile for a release
     /// IPA re-signed with a development profile gets sandbox tokens, and the
     /// relay must send them to the sandbox APNs host or Apple rejects them.
     /// No embedded profile (App Store, TestFlight, Mac) means production.
     public static let apnsSandbox: Bool = {
+        if let signed = ShadowCodeSignature.entitlements(executableURL: Bundle.main.executableURL)?["aps-environment"] as? String {
+            return signed == "development"
+        }
         guard let url = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision"), let data = try? Data(contentsOf: url) else {
             return false
         }

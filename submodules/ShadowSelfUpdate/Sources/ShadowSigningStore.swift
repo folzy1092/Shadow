@@ -42,7 +42,7 @@ public final class ShadowSigningStore {
     }
 
     // The notification service extension's own profile (optional). With it,
-    // auto-update installs Shadow-push.ipa and keeps the extension.
+    // auto-update keeps and signs the extension.
     public var notificationServiceProfileURL: URL {
         return self.directory.appendingPathComponent("signing.NotificationService.mobileprovision")
     }

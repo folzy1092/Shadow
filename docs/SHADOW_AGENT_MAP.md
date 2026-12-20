@@ -480,16 +480,17 @@ UI-проекция настроек выбирается в `TelegramRootContro
 - NotificationService (2.9.0): CI собирает с ним (`.bazelrc`
   `--//Telegram:keepNotificationServiceExtension` вместе с `disableExtensions`,
   ветка `notificationServiceOnlySetting` в `Telegram/BUILD`; остальные
-  расширения по-прежнему выключены) и публикует два файла: `Shadow.ipa` без
-  `PlugIns/` (`zip -d`, для Sideloadly/ESign) и `Shadow-push.ipa` с расширением,
-  в обоих релизах (Shadow и tgfork). В «Автообновлении» — необязательный
+  расширения по-прежнему выключены). С 2.9.1 `build-system/ci/shadow_ipa.py`
+  проверяет и нормализует путь сервиса в `Shadow.ipa`. На обоих релизах
+  `Shadow-push.ipa` остаётся точной копией для клиентов 2.9.0. В «Автообновлении» — необязательный
   «Профиль NotificationService» (`signing.NotificationService.mobileprovision`,
   проверка `ShadowNotificationServiceSigning.problem`: App ID
   `<bundle>.NotificationService`, та же команда, не истёк, App Group
   `group.<bundle>`, которую расширение выводит из своего bundle ID). С ним
-  `ShadowSelfUpdater` берёт `Shadow-push.ipa` (тот же URL, другое имя файла;
-  404 у старых сборок → `Shadow.ipa`) и подписывает zsign с несколькими
-  профилями (`sign(appPath:provisionPath:extensionProvisionPaths:…)`: каждому
+  `ShadowSelfUpdater` берёт основной IPA (для старых раздельных релизов
+  запрашивает `Shadow-push.ipa`), без второго профиля требует явного согласия
+  для копии без NSE и не позволяет потерять установленный NSE. Подпись через zsign
+  с несколькими профилями (`sign(appPath:provisionPath:extensionProvisionPaths:…)`: каждому
   бандлу профиль, чей application-identifier оканчивается его bundle ID;
   профиль приложения первым). Не проверено на устройстве: примет ли iOS
   обновление, которое добавляет расширение. Пошагово для владельца —

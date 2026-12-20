@@ -13,7 +13,7 @@ import ShadowSelfUpdate
 // appears next to "Скачать IPA" in the Shadow hub (ShadowSelfUpdater).
 // Device-level: not per account, not in settings backups, not synced.
 // Optional third file: the notification service extension's own profile. With
-// it, updates install Shadow-push.ipa and keep the extension, which decrypts
+// it, updates keep the extension, which decrypts
 // pushes relayed through the owner's server
 // (ShadowNotificationServiceSigning).
 
@@ -312,13 +312,13 @@ private func shadowAutoUpdatePushText(_ store: ShadowSigningStore) -> String {
     let installedId = Bundle.main.bundleIdentifier ?? "?"
     let extensionId = ShadowNotificationServiceSigning.bundleId(forApp: installedId)
     let group = ShadowNotificationServiceSigning.appGroup(forApp: installedId)
-    let installedHasExtension = ShadowBundlePreparer.Installed.current().plugIns.contains(ShadowNotificationServiceSigning.appexName)
+    let installedHasExtension = !ShadowBundlePreparer.Installed.current().plugIns.isDisjoint(with: [ShadowNotificationServiceSigning.appexName, ShadowNotificationServiceSigning.legacyName])
     var lines: [String] = []
     if !store.hasNotificationServiceProfile {
         lines.append("Нужен для уведомлений через собственный сервер: без NotificationService iOS показывает только «Новое сообщение». Создайте в Apple Developer App ID \(extensionId) с App Groups (\(group)), профиль Development на него с тем же сертификатом и выберите его здесь. Следующее «Обновить» поставит сборку с NotificationService.")
     } else if let problem = store.notificationServiceProfileProblem() {
         lines.append("✕ " + problem)
-        lines.append("Пока профиль не подходит, обновление ставится без NotificationService.")
+        lines.append("Обновление приостановлено. Выберите подходящий профиль NotificationService.")
     } else if let profile = store.notificationServiceProfile {
         lines.append("App ID: \(profile.bundleIdPattern)")
         if let expiration = profile.expirationDate {

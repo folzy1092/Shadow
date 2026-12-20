@@ -44,9 +44,11 @@ public enum ShadowBundlePreparer {
         case noApp
         case badInfoPlist
         case noInstalledBundleId
+        case incompatibleService
 
         public var errorDescription: String? {
             switch self {
+            case .incompatibleService: return "В IPA нет подходящего NotificationService или отсутствует его отдельный профиль. Проверьте «Автообновление»."
             case .noApp: return "В IPA нет Payload/*.app."
             case .badInfoPlist: return "Не удалось прочитать Info.plist сборки."
             case .noInstalledBundleId: return "Не удалось определить bundle ID установленного Shadow."
@@ -97,7 +99,25 @@ public enum ShadowBundlePreparer {
         var removed: [String] = []
         var kept: [String] = []
         let plugInsURL = app.appendingPathComponent("PlugIns", isDirectory: true)
-        if let names = try? fileManager.contentsOfDirectory(atPath: plugInsURL.path) {
+        let service = ShadowNotificationServiceSigning.appexName
+        let legacy = ShadowNotificationServiceSigning.legacyName
+        let serviceURL = plugInsURL.appendingPathComponent(service, isDirectory: true)
+        let legacyURL = plugInsURL.appendingPathComponent(legacy, isDirectory: true)
+        if fileManager.fileExists(atPath: legacyURL.path) {
+            try fileManager.moveItem(at: legacyURL, to: serviceURL)
+        }
+        if extensionProfiles[service] != nil {
+            guard let plist = readPlist(serviceURL.appendingPathComponent("Info.plist"))?.0,
+                  plist["CFBundleIdentifier"] as? String == ShadowNotificationServiceSigning.bundleId(forApp: previous),
+                  let ext = plist["NSExtension"] as? [String: Any],
+                  ext["NSExtensionPointIdentifier"] as? String == "com.apple.usernotifications.service" else {
+                throw PrepareError.incompatibleService
+            }
+        } else if installed.plugIns.contains(service) || installed.plugIns.contains(legacy) {
+            throw PrepareError.incompatibleService
+        }
+        if fileManager.fileExists(atPath: plugInsURL.path) {
+            let names = try fileManager.contentsOfDirectory(atPath: plugInsURL.path)
             for name in names.sorted() where name.hasSuffix(".appex") {
                 let appex = plugInsURL.appendingPathComponent(name, isDirectory: true)
                 let ownProfileURL = extensionProfiles[name]

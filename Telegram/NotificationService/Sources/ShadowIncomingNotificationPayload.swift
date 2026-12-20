@@ -31,6 +31,11 @@ enum ShadowIncomingNotificationPayload {
         self = .direct(data)
     }
 
+    var isWebPush: Bool {
+        if case .webPush = self { return true }
+        return false
+    }
+
     /// The id of the notification key the push was encrypted for, used to find its account.
     var keyId: Data? {
         switch self {

@@ -441,7 +441,7 @@ func shadowUpdateController(context: AccountContext) -> ViewController {
         }
     }
 
-    let startSelfUpdate: () -> Void = {
+    let beginUpdate: (Bool) -> Void = { allowWithoutService in
         guard let release = availableRelease, let url = release.downloadURL else {
             return
         }
@@ -457,7 +457,7 @@ func shadowUpdateController(context: AccountContext) -> ViewController {
         }, hidePage: {
             ShadowInstallPage.shared.hide()
         })
-        ShadowSelfUpdater.shared.start(ipaURL: url, build: release.build, version: version, opener: opener, keepAwake: {
+        ShadowSelfUpdater.shared.start(ipaURL: url, build: release.build, version: version, allowWithoutService: allowWithoutService, opener: opener, keepAwake: {
             let idleTimer = bindings.pushIdleTimerExtension()
             let backgroundTask = ShadowBackgroundTask()
             return ActionDisposable {
@@ -465,6 +465,32 @@ func shadowUpdateController(context: AccountContext) -> ViewController {
                 backgroundTask.end()
             }
         })
+    }
+
+    let startSelfUpdate: () -> Void = {
+        let store = ShadowSigningStore.shared
+        let signature = ShadowCodeSignature.entitlements(executableURL: Bundle.main.executableURL)
+        let problem = ShadowNotificationServiceSigning.updateProblem(
+            profile: store.profile, bundleId: Bundle.main.bundleIdentifier ?? "",
+            installedTeam: signature?["com.apple.developer.team-identifier"] as? String,
+            installedId: signature?["application-identifier"] as? String
+        )
+        let alert: UIAlertController
+        if let problem {
+            alert = UIAlertController(title: "Проверьте подпись", message: problem, preferredStyle: .alert)
+        } else if store.hasNotificationServiceProfile {
+            beginUpdate(false)
+            return
+        } else {
+            let installed = ShadowBundlePreparer.Installed.current()
+            let hasService = !installed.plugIns.isDisjoint(with: [ShadowNotificationServiceSigning.appexName, ShadowNotificationServiceSigning.legacyName])
+            alert = UIAlertController(title: "Нет профиля NotificationService", message: "Добавьте отдельный профиль в «Автообновлении». Без него уведомления через свой сервер будут без текста и вложений.", preferredStyle: .alert)
+            if !hasService {
+                alert.addAction(UIAlertAction(title: "Обновить без расширения", style: .default, handler: { _ in beginUpdate(true) }))
+            }
+        }
+        alert.addAction(UIAlertAction(title: "Отмена", style: .cancel))
+        context.sharedContext.applicationBindings.presentNativeController(alert)
     }
 
     arguments.mainAction = {

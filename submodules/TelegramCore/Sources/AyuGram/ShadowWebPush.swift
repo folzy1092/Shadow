@@ -260,6 +260,57 @@ public enum ShadowWebPush {
         return dataFromBase64(value)
     }
 
+    // Only control pushes belong to the NSE's service switch. Web clients
+    // also get loc_key on regular messages (MESSAGE_TEXT, CHAT_MESSAGE_PHOTO…).
+    public static func isControl(_ key: String) -> Bool {
+        switch key {
+        case "SESSION_REVOKE", "MESSAGE_MUTED", "MESSAGE_DELETED", "READ_REACTION", "READ_HISTORY", "READ_STORIES":
+            return true
+        default:
+            return false
+        }
+    }
+
+    public static let genericBody = "Новое сообщение"
+
+    public static func hiddenPreview(_ key: String) -> Bool {
+        return key.hasSuffix("_NOTEXT") || key.hasSuffix("_NO_TEXT") || key.hasPrefix("ENCRYPTED_") || key == "MESSAGE"
+    }
+
+    public static func mediaTitle(_ key: String, seconds: Int? = nil) -> String? {
+        switch key.split(separator: "_").last {
+        case "PHOTO", "PHOTOS": return "Фото"
+        case "VIDEO", "VIDEOS": return "Видео"
+        case "ROUND", "ROUNDVIDEO": return "Видеосообщение"
+        case "AUDIO", "VOICE":
+            if let seconds, seconds > 0 {
+                return "Голосовое · \(seconds / 60):" + String(format: "%02d", seconds % 60)
+            }
+            return "Голосовое"
+        case "MUSIC": return "Музыка"
+        case "DOC", "DOCUMENT", "FILE", "FILES": return "Документ"
+        case "STICKER": return "Стикер"
+        case "GIF": return "GIF"
+        case "CONTACT": return "Контакт"
+        case "GEO", "GEOLIVE", "VENUE": return "Геопозиция"
+        case "POLL", "QUIZ": return "Опрос"
+        case "GAME": return "Игра"
+        case "ALBUM", "MEDIA": return "Вложения"
+        default: return nil
+        }
+    }
+
+    public static func previewBody(key: String, description: String?, arguments: [String]) -> String {
+        guard !hiddenPreview(key) else { return genericBody }
+        if let description, !description.isEmpty { return description }
+        // A group text has sender, group, body. A name alone is never a body.
+        if key.hasSuffix("_TEXT"), arguments.count >= (key.hasPrefix("CHAT_") ? 3 : 2),
+           let text = arguments.last, !text.isEmpty {
+            return text
+        }
+        return mediaTitle(key) ?? genericBody
+    }
+
     /// Maps Telegram's web push payload (the format web clients receive) to the
     /// APNs payload the notification service extension parses.
     public static func apnsShapedPayload(from webPayload: [String: Any]) -> [String: Any] {
@@ -276,12 +327,24 @@ public enum ShadowWebPush {
             }
         }
 
+        // In groups Telegram may provide both the sender and the chat.
+        // The direct-push parser takes from_id first, so preserve the chat route.
+        if result["channel_id"] != nil || result["chat_id"] != nil {
+            result.removeValue(forKey: "from_id")
+        }
+        if result["channel_id"] != nil {
+            result.removeValue(forKey: "chat_id")
+        }
         var alert: [String: Any] = [:]
-        if let title = webPayload["title"] as? String, !title.isEmpty {
+        let key = webPayload["loc_key"] as? String ?? ""
+        let arguments = webPayload["loc_args"] as? [String] ?? []
+        let title = webPayload["title"] as? String ?? arguments.first
+        if let title, !title.isEmpty, !hiddenPreview(key) {
             alert["title"] = title
         }
-        if let body = webPayload["description"] as? String, !body.isEmpty {
-            alert["body"] = body
+        let description = webPayload["description"] as? String
+        if !isControl(key), !key.isEmpty || description != nil || title != nil || result["msg_id"] != nil {
+            alert["body"] = previewBody(key: key, description: description, arguments: arguments)
         }
         var aps: [String: Any] = ["mutable-content": 1]
         if !alert.isEmpty {

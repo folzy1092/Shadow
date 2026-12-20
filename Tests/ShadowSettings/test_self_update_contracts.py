@@ -187,10 +187,11 @@ class NotificationServiceBuildContracts(unittest.TestCase):
         self.assertIn("build --//Telegram:disableExtensions", rc)
         self.assertIn("build --//Telegram:keepNotificationServiceExtension", rc)
 
-    def test_ci_publishes_both_ipas(self):
+    def test_ci_publishes_one_ipa_with_legacy_alias(self):
         workflow = (ROOT / ".github/workflows/build.yml").read_text(encoding="utf-8")
-        self.assertIn("zip -q -d \"$OUTPUT_PATH/Telegram.ipa\" 'Payload/Telegram.app/PlugIns/*'", workflow)
-        self.assertIn("Telegram-push.ipa", workflow)
+        self.assertIn("build-system/ci/shadow_ipa.py", workflow)
+        self.assertNotIn("zip -q -d", workflow)
+        self.assertEqual(workflow.count('cp "$ASSET" "$PUSH_ASSET"'), 2)
         self.assertGreaterEqual(workflow.count('"$ASSET" "$PUSH_ASSET"'), 2)
         self.assertIn("Shadow-push.ipa", workflow)
 
