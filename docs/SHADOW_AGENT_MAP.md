@@ -494,6 +494,14 @@ UI-проекция настроек выбирается в `TelegramRootContro
   профиль приложения первым). Не проверено на устройстве: примет ли iOS
   обновление, которое добавляет расширение. Пошагово для владельца —
   `docs/shadow-push-relay-setup.md`, шаг 1.2а.
+  Фейковый профиль расширения для CI (`build-system/fake-codesigning/profiles/
+  NotificationService.mobileprovision`) выписан под bundle ID из
+  `shadow-configuration.json` (`ph.telegra.Telegra.NotificationService`,
+  группа `group.ph.telegra.Telegra`): профиль под другой ID
+  `copy_profiles_from_directory` пропускает, и Bazel падает с `no such target
+  '@@build_configuration+//provisioning:NotificationService.mobileprovision'`.
+  Перевыпуск: `build-system/ci/make_fake_extension_profile.py`; проверка —
+  `Tests/ShadowCI/test_fake_codesigning.py`.
 - Подпись — `third-party/zsign` (MIT, Zsign-Package `c4ba9da`): Mach-O/bundle
   код как есть, а `openssl.cpp` заменён на `Sources/openssl_apple.mm`:
   p12 — `SecPKCS12Import`, подпись — `SecKeyCreateSignature`, CMS SignedData
