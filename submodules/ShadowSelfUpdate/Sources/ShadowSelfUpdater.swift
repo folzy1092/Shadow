@@ -143,7 +143,13 @@ public final class ShadowSelfUpdater: NSObject {
             self.releaseAwake()
             self.keepAwake = awake
             self.setState(State(stage: .downloading(received: 0, total: 0), build: build, signedIPA: nil))
-            self.download(ipaURL, runId: runId, build: build, version: version)
+            // With the extension's own profile, take the build that carries the
+            // notification service extension; builds before it have none (404).
+            if ShadowSigningStore.shared.usableNotificationServiceProfileURL != nil, let pushURL = ShadowNotificationServiceSigning.pushAssetURL(for: ipaURL) {
+                self.download(pushURL, fallback: ipaURL, runId: runId, build: build, version: version)
+            } else {
+                self.download(ipaURL, fallback: nil, runId: runId, build: build, version: version)
+            }
         }
     }
 
@@ -157,7 +163,8 @@ public final class ShadowSelfUpdater: NSObject {
 
     // MARK: - Steps
 
-    private func download(_ url: URL, runId: Int, build: Int, version: String?) {
+    // fallback: downloaded instead when url answers 404.
+    private func download(_ url: URL, fallback: URL?, runId: Int, build: Int, version: String?) {
         let configuration = URLSessionConfiguration.default
         configuration.timeoutIntervalForRequest = 60.0
         configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
@@ -180,6 +187,11 @@ public final class ShadowSelfUpdater: NSObject {
                 self.session?.finishTasksAndInvalidate()
                 self.session = nil
                 self.downloadTask = nil
+                if let fallback, case .http(404)? = error as? UpdateError {
+                    self.setState(stage: .downloading(received: 0, total: 0))
+                    self.download(fallback, fallback: nil, runId: runId, build: build, version: version)
+                    return
+                }
                 if let error {
                     self.fail(error)
                     return
@@ -252,15 +264,22 @@ public final class ShadowSelfUpdater: NSObject {
         }
 
         let installed = ShadowBundlePreparer.Installed.current()
+        var extensionProfiles: [String: URL] = [:]
+        if let notificationServiceProfileURL = store.usableNotificationServiceProfileURL {
+            extensionProfiles[ShadowNotificationServiceSigning.appexName] = notificationServiceProfileURL
+        }
+        let summary: ShadowBundlePreparer.Summary
         do {
-            _ = try ShadowBundlePreparer.prepare(app: app, installed: installed, profileURL: store.profileURL)
+            summary = try ShadowBundlePreparer.prepare(app: app, installed: installed, profileURL: store.profileURL, extensionProfiles: extensionProfiles)
         } catch {
             failRun(error)
             return
         }
+        // Only the profiles of extensions that are in the bundle.
+        let extensionProvisionPaths = summary.keptPlugIns.compactMap { extensionProfiles[$0]?.path }
 
         update(.signing)
-        if let error = ShadowZsign.sign(appPath: app.path, provisionPath: store.profileURL.path, p12Path: store.certificateURL.path, password: store.password ?? "") {
+        if let error = ShadowZsign.sign(appPath: app.path, provisionPath: store.profileURL.path, extensionProvisionPaths: extensionProvisionPaths, p12Path: store.certificateURL.path, password: store.password ?? "") {
             failRun(UpdateError.signing(error))
             return
         }

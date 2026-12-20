@@ -17,6 +17,8 @@ public struct ShadowProvisioningProfile: Equatable {
     public let apsEnvironment: String?
     // DER of every certificate the profile allows.
     public let developerCertificates: [Data]
+    // com.apple.security.application-groups, e.g. "group.app.tisland.shadow".
+    public let applicationGroups: [String]
 
     public var bundleIdPattern: String {
         let prefix = self.teamId + "."
@@ -28,6 +30,19 @@ public struct ShadowProvisioningProfile: Equatable {
 
     public var isWildcard: Bool {
         return self.bundleIdPattern == "*" || self.bundleIdPattern.hasSuffix(".*")
+    }
+
+    // Whether a bundle with this id can be signed with the profile: the same
+    // id, "*", or a "prefix.*" wildcard that covers it.
+    public func covers(bundleId: String) -> Bool {
+        let pattern = self.bundleIdPattern
+        if pattern == "*" || pattern == bundleId {
+            return true
+        }
+        if pattern.hasSuffix(".*") {
+            return bundleId.hasPrefix(String(pattern.dropLast(1)))
+        }
+        return false
     }
 
     public func isExpired(at date: Date = Date()) -> Bool {
@@ -67,7 +82,8 @@ public struct ShadowProvisioningProfile: Equatable {
             deviceCount: (plist["ProvisionedDevices"] as? [String])?.count ?? 0,
             provisionsAllDevices: plist["ProvisionsAllDevices"] as? Bool ?? false,
             apsEnvironment: entitlements["aps-environment"] as? String,
-            developerCertificates: plist["DeveloperCertificates"] as? [Data] ?? []
+            developerCertificates: plist["DeveloperCertificates"] as? [Data] ?? [],
+            applicationGroups: entitlements["com.apple.security.application-groups"] as? [String] ?? []
         )
     }
 }

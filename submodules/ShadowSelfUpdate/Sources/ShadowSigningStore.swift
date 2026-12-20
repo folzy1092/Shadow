@@ -19,12 +19,14 @@ public final class ShadowSigningStore {
         case unreadable
         case tooLarge
         case notProfile
+        case unsuitableProfile(String)
 
         public var errorDescription: String? {
             switch self {
             case .unreadable: return "Не удалось прочитать файл."
             case .tooLarge: return "Файл слишком большой для сертификата или профиля."
             case .notProfile: return "Это не .mobileprovision: в файле нет Team ID или App ID."
+            case let .unsuitableProfile(reason): return reason
             }
         }
     }
@@ -37,6 +39,12 @@ public final class ShadowSigningStore {
 
     public var profileURL: URL {
         return self.directory.appendingPathComponent("signing.mobileprovision")
+    }
+
+    // The notification service extension's own profile (optional). With it,
+    // auto-update installs Shadow-push.ipa and keeps the extension.
+    public var notificationServiceProfileURL: URL {
+        return self.directory.appendingPathComponent("signing.NotificationService.mobileprovision")
     }
 
     private init() {
@@ -62,6 +70,34 @@ public final class ShadowSigningStore {
             return nil
         }
         return ShadowProvisioningProfile.parse(data)
+    }
+
+    public var hasNotificationServiceProfile: Bool {
+        return FileManager.default.fileExists(atPath: self.notificationServiceProfileURL.path)
+    }
+
+    public var notificationServiceProfile: ShadowProvisioningProfile? {
+        guard let data = try? Data(contentsOf: self.notificationServiceProfileURL) else {
+            return nil
+        }
+        return ShadowProvisioningProfile.parse(data)
+    }
+
+    // nil when the extension profile can sign the extension of the installed
+    // app (bundle id of this running copy); otherwise why not.
+    public func notificationServiceProfileProblem(appBundleId: String = Bundle.main.bundleIdentifier ?? "") -> String? {
+        guard let profile = self.notificationServiceProfile else {
+            return self.hasNotificationServiceProfile ? ImportError.notProfile.errorDescription : "Профиль NotificationService не выбран."
+        }
+        return ShadowNotificationServiceSigning.problem(with: profile, appBundleId: appBundleId, mainProfile: self.profile)
+    }
+
+    // The extension profile when an update can use it, else nil.
+    public var usableNotificationServiceProfileURL: URL? {
+        guard self.hasNotificationServiceProfile, self.notificationServiceProfileProblem() == nil else {
+            return nil
+        }
+        return self.notificationServiceProfileURL
     }
 
     public var hasPassword: Bool {
@@ -115,6 +151,26 @@ public final class ShadowSigningStore {
         return profile
     }
 
+    // Refuses a profile that cannot sign the extension of this app, so a wrong
+    // file never makes an update fail later.
+    @discardableResult
+    public func importNotificationServiceProfile(from url: URL, appBundleId: String = Bundle.main.bundleIdentifier ?? "") throws -> ShadowProvisioningProfile {
+        let data = try self.readPicked(url)
+        guard let profile = ShadowProvisioningProfile.parse(data) else {
+            throw ImportError.notProfile
+        }
+        if let problem = ShadowNotificationServiceSigning.problem(with: profile, appBundleId: appBundleId, mainProfile: self.profile) {
+            throw ImportError.unsuitableProfile(problem)
+        }
+        try self.store(data, at: self.notificationServiceProfileURL)
+        return profile
+    }
+
+    public func removeNotificationServiceProfile() {
+        try? FileManager.default.removeItem(at: self.notificationServiceProfileURL)
+        self.notify()
+    }
+
     public func removeAll() {
         try? FileManager.default.removeItem(at: self.directory)
         self.password = nil
@@ -130,7 +186,20 @@ public final class ShadowSigningStore {
         guard self.hasProfile else {
             return "Не выбран профиль .mobileprovision"
         }
-        return ShadowZsign.check(provisionPath: self.profileURL.path, p12Path: self.certificateURL.path, password: self.password ?? "")
+        let password = self.password ?? ""
+        if let error = ShadowZsign.check(provisionPath: self.profileURL.path, p12Path: self.certificateURL.path, password: password) {
+            return error
+        }
+        guard self.hasNotificationServiceProfile else {
+            return nil
+        }
+        if let problem = self.notificationServiceProfileProblem() {
+            return "NotificationService: " + problem
+        }
+        if let error = ShadowZsign.check(provisionPath: self.notificationServiceProfileURL.path, p12Path: self.certificateURL.path, password: password) {
+            return "NotificationService: " + error
+        }
+        return nil
     }
 
     private func readPicked(_ url: URL) throws -> Data {

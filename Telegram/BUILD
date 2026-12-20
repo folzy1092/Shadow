@@ -79,6 +79,14 @@ bool_flag(
     visibility = ["//visibility:public"],
 )
 
+# Shadow: with disableExtensions, keep only the notification service extension.
+# It decrypts relayed pushes; without it iOS shows the relay's fallback text.
+bool_flag(
+    name = "keepNotificationServiceExtension",
+    build_setting_default = False,
+    visibility = ["//visibility:public"],
+)
+
 bool_flag(
     name = "disableProvisioningProfiles",
     build_setting_default = False,
@@ -95,6 +103,16 @@ config_setting(
     name = "disableExtensionsSetting",
     flag_values = {
         ":disableExtensions": "True",
+    },
+)
+
+# Matches whenever disableExtensionsSetting does, and is more specialized, so
+# select() prefers it.
+config_setting(
+    name = "notificationServiceOnlySetting",
+    flag_values = {
+        ":disableExtensions": "True",
+        ":keepNotificationServiceExtension": "True",
     },
 )
 
@@ -2131,6 +2149,7 @@ ios_application(
         ":AppStringResources",
     ],
     extensions = select({
+        ":notificationServiceOnlySetting": [":NotificationServiceExtension" + notificationServiceExtensionVersion],
         ":disableExtensionsSetting": [],
         "//conditions:default": [
             ":ShareExtension",

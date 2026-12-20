@@ -101,6 +101,85 @@ struct SelfUpdateTests {
         _ = try ShadowBundlePreparer.prepare(app: app, installed: bare, profileURL: nil)
         check(!fileManager.fileExists(atPath: app.appendingPathComponent("PlugIns").path), "Empty PlugIns is removed")
 
+        // MARK: Notification service extension with its own profile
+
+        func makeProfile(appId: String, team: String = "ABCDE12345", groups: [String]? = nil, expires: TimeInterval = 1_814_000_000) throws -> (Data, ShadowProvisioningProfile?) {
+            var entitlements: [String: Any] = ["application-identifier": team + "." + appId, "aps-environment": "development"]
+            if let groups {
+                entitlements["com.apple.security.application-groups"] = groups
+            }
+            let plist: [String: Any] = [
+                "Name": "Test", "TeamName": "Test", "TeamIdentifier": [team],
+                "ExpirationDate": Date(timeIntervalSince1970: expires),
+                "DeveloperCertificates": [Data([9])], "Entitlements": entitlements
+            ]
+            var data = Data([0x30, 0x82])
+            data.append(try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0))
+            data.append(Data([0xa0]))
+            return (data, ShadowProvisioningProfile.parse(data))
+        }
+        let signingNow = Date(timeIntervalSince1970: 1_800_000_000)
+        let appId = "app.tisland.shadow"
+        let (_, mainProfile) = try makeProfile(appId: appId, groups: ["group.app.tisland.shadow"])
+        let (nseData, nseProfile) = try makeProfile(appId: appId + ".NotificationService", groups: ["group.app.tisland.shadow"])
+        check(nseProfile?.applicationGroups == ["group.app.tisland.shadow"], "App groups are parsed")
+        check(profile?.applicationGroups == [], "No app groups: empty")
+        check(nseProfile?.covers(bundleId: "app.tisland.shadow.NotificationService") == true, "Explicit id covers itself")
+        check(nseProfile?.covers(bundleId: "app.tisland.shadow") == false, "Explicit id covers nothing else")
+        let (_, wildcard) = try makeProfile(appId: "app.tisland.*")
+        check(wildcard?.covers(bundleId: "app.tisland.shadow.NotificationService") == true, "Wildcard covers ids under it")
+        check(wildcard?.covers(bundleId: "com.other.app") == false, "Wildcard covers only its prefix")
+
+        check(ShadowNotificationServiceSigning.bundleId(forApp: appId) == "app.tisland.shadow.NotificationService", "Extension id")
+        check(ShadowNotificationServiceSigning.appGroup(forApp: appId) == "group.app.tisland.shadow", "Shared app group")
+        if let nseProfile, let mainProfile {
+            check(ShadowNotificationServiceSigning.problem(with: nseProfile, appBundleId: appId, mainProfile: mainProfile, now: signingNow) == nil, "A matching extension profile is accepted")
+            check(ShadowNotificationServiceSigning.problem(with: nseProfile, appBundleId: appId, mainProfile: nil, now: signingNow) == nil, "Accepted before the app profile is chosen")
+            check(ShadowNotificationServiceSigning.problem(with: mainProfile, appBundleId: appId, mainProfile: mainProfile, now: signingNow) != nil, "The app's own profile is refused")
+            check(ShadowNotificationServiceSigning.problem(with: nseProfile, appBundleId: "ph.telegra.Telegra", mainProfile: nil, now: signingNow) != nil, "Profile for another app is refused")
+            check(ShadowNotificationServiceSigning.problem(with: nseProfile, appBundleId: appId, mainProfile: nil, now: Date(timeIntervalSince1970: 1_900_000_000)) == "Срок профиля истёк.", "Expired profile is refused")
+        } else {
+            check(false, "Extension fixtures parse")
+        }
+        if let wildcard, let mainProfile {
+            check(ShadowNotificationServiceSigning.problem(with: wildcard, appBundleId: appId, mainProfile: mainProfile, now: signingNow)?.contains("wildcard") == true, "Wildcard is refused: no App Groups")
+        }
+        let (_, noGroup) = try makeProfile(appId: appId + ".NotificationService")
+        if let noGroup {
+            check(ShadowNotificationServiceSigning.problem(with: noGroup, appBundleId: appId, mainProfile: nil, now: signingNow)?.contains("group.app.tisland.shadow") == true, "Profile without the app group is refused")
+        }
+        let (_, otherTeam) = try makeProfile(appId: appId + ".NotificationService", team: "ZZZZZ99999", groups: ["group.app.tisland.shadow"])
+        if let otherTeam, let mainProfile {
+            check(ShadowNotificationServiceSigning.problem(with: otherTeam, appBundleId: appId, mainProfile: mainProfile, now: signingNow)?.contains("другой команды") == true, "Another team is refused")
+        }
+
+        let release = URL(string: "https://github.com/folzy1092/Shadow/releases/download/build-123/Shadow.ipa")!
+        check(ShadowNotificationServiceSigning.pushAssetURL(for: release)?.absoluteString == "https://github.com/folzy1092/Shadow/releases/download/build-123/Shadow-push.ipa", "Push IPA sits next to Shadow.ipa")
+        check(ShadowNotificationServiceSigning.pushAssetURL(for: URL(string: "https://example.com/other.ipa")!) == nil, "Unknown asset names get no push variant")
+
+        let pushApp = root.appendingPathComponent("Push/Payload/Telegram.app", isDirectory: true)
+        try fileManager.createDirectory(at: pushApp.appendingPathComponent("PlugIns/NotificationService.appex"), withIntermediateDirectories: true)
+        try writePlist(["CFBundleIdentifier": "ph.telegra.Telegraph"], pushApp.appendingPathComponent("Info.plist"))
+        try writePlist(["CFBundleIdentifier": "ph.telegra.Telegraph.NotificationService"], pushApp.appendingPathComponent("PlugIns/NotificationService.appex/Info.plist"))
+        let nseProfileURL = root.appendingPathComponent("signing.NotificationService.mobileprovision")
+        try nseData.write(to: nseProfileURL)
+        let withoutExtension = ShadowBundlePreparer.Installed(bundleId: appId, plugIns: [], hasWatch: false)
+        let pushSummary = try ShadowBundlePreparer.prepare(app: pushApp, installed: withoutExtension, profileURL: newProfile, extensionProfiles: [ShadowNotificationServiceSigning.appexName: nseProfileURL])
+        check(pushSummary.keptPlugIns == ["NotificationService.appex"], "Extension with its own profile is kept though not installed")
+        check(pushSummary.removedPlugIns.isEmpty, "Nothing else removed")
+        let nseInfo = readPlist(pushApp.appendingPathComponent("PlugIns/NotificationService.appex/Info.plist"))
+        check(nseInfo["CFBundleIdentifier"] as? String == "app.tisland.shadow.NotificationService", "Extension id follows the installed app")
+        check((try? Data(contentsOf: pushApp.appendingPathComponent("PlugIns/NotificationService.appex/embedded.mobileprovision"))) == nseData, "Extension embeds its own profile")
+
+        // Without its profile the same build drops the extension, as before.
+        let plainApp = root.appendingPathComponent("Plain/Payload/Telegram.app", isDirectory: true)
+        try fileManager.createDirectory(at: plainApp.appendingPathComponent("PlugIns/NotificationService.appex"), withIntermediateDirectories: true)
+        try writePlist(["CFBundleIdentifier": "ph.telegra.Telegraph"], plainApp.appendingPathComponent("Info.plist"))
+        try writePlist(["CFBundleIdentifier": "ph.telegra.Telegraph.NotificationService"], plainApp.appendingPathComponent("PlugIns/NotificationService.appex/Info.plist"))
+        let plainSummary = try ShadowBundlePreparer.prepare(app: plainApp, installed: withoutExtension, profileURL: newProfile)
+        check(plainSummary.removedPlugIns == ["NotificationService.appex"], "Extension without a profile is dropped when not installed")
+        check(!fileManager.fileExists(atPath: plainApp.appendingPathComponent("PlugIns").path), "Its PlugIns goes away")
+
         // MARK: Local TLS pack
 
         // key1 ends mid-line and key2 continues it, as in backloop.dev's pack.json.

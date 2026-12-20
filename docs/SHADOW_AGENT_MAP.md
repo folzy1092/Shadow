@@ -53,6 +53,8 @@ Postbox-рефакторинг. Этот файл описывает то, чт�
 - Успешная сборка `master` публикуется как GitHub Release `build-<номер>` с
   файлом `Shadow.ipa` (прямая ссылка `releases/download/build-N/Shadow.ipa`,
   всегда свежая — `releases/latest/download/Shadow.ipa`; её же присылает бот).
+  С 2.9.0 рядом лежит `Shadow-push.ipa` — та же сборка с расширением
+  NotificationService (его ставит «Автообновление», §5g).
   **Что объявлять пользователям, решает файл `shadow-update.json`**
   (`enabled`, `build`, `version`, `title`, `notes`, `url`, `minimum_build`);
   приложение читает его с raw.githubusercontent.com (запрос с меткой времени
@@ -472,7 +474,26 @@ UI-проекция настроек выбирается в `TelegramRootContro
   `ShadowBundlePreparer`: bundle ID = **установленной копии** (`Bundle.main`,
   у ESign это `ph.telegra.Telegra`), id расширений и BGTask по тому же
   префиксу; остаются только те `.appex` (и Watch), что есть у установленной
-  копии; в каждое расширение кладётся тот же профиль.
+  копии; в каждое расширение кладётся тот же профиль. Исключение (2.9.0) —
+  расширение со своим профилем (`extensionProfiles`): оно остаётся, даже если
+  в установленной копии его нет, и получает свой профиль.
+- NotificationService (2.9.0): CI собирает с ним (`.bazelrc`
+  `--//Telegram:keepNotificationServiceExtension` вместе с `disableExtensions`,
+  ветка `notificationServiceOnlySetting` в `Telegram/BUILD`; остальные
+  расширения по-прежнему выключены) и публикует два файла: `Shadow.ipa` без
+  `PlugIns/` (`zip -d`, для Sideloadly/ESign) и `Shadow-push.ipa` с расширением,
+  в обоих релизах (Shadow и tgfork). В «Автообновлении» — необязательный
+  «Профиль NotificationService» (`signing.NotificationService.mobileprovision`,
+  проверка `ShadowNotificationServiceSigning.problem`: App ID
+  `<bundle>.NotificationService`, та же команда, не истёк, App Group
+  `group.<bundle>`, которую расширение выводит из своего bundle ID). С ним
+  `ShadowSelfUpdater` берёт `Shadow-push.ipa` (тот же URL, другое имя файла;
+  404 у старых сборок → `Shadow.ipa`) и подписывает zsign с несколькими
+  профилями (`sign(appPath:provisionPath:extensionProvisionPaths:…)`: каждому
+  бандлу профиль, чей application-identifier оканчивается его bundle ID;
+  профиль приложения первым). Не проверено на устройстве: примет ли iOS
+  обновление, которое добавляет расширение. Пошагово для владельца —
+  `docs/shadow-push-relay-setup.md`, шаг 1.2а.
 - Подпись — `third-party/zsign` (MIT, Zsign-Package `c4ba9da`): Mach-O/bundle
   код как есть, а `openssl.cpp` заменён на `Sources/openssl_apple.mm`:
   p12 — `SecPKCS12Import`, подпись — `SecKeyCreateSignature`, CMS SignedData

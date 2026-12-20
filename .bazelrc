@@ -24,6 +24,11 @@ build --ios_signing_cert_name="-"
 # 6 extensions in Sideloadly (App-ID quota / resign crashes), and the main app
 # doesn't need them. This makes the IPA a single app bundle.
 build --//Telegram:disableExtensions
+# Shadow: except the notification service extension, which decrypts pushes
+# relayed through the owner's own server. CI publishes two IPAs: Shadow.ipa
+# with PlugIns/ removed (sideloading as before) and Shadow-push.ipa with it,
+# which in-app auto-update signs with the extension's own profile.
+build --//Telegram:keepNotificationServiceExtension
 
 # Linux-specific settings (auto-applied on Linux via --enable_platform_specific_config)
 build:linux --action_env=CC

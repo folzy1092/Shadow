@@ -58,6 +58,7 @@ class BazelResourceTests(unittest.TestCase):
         rc = configure.configured_rc(original, 7168, 3)
         self.assertTrue(rc.startswith(original.rstrip()))
         self.assertIn("build --//Telegram:disableExtensions", rc)
+        self.assertIn("build --//Telegram:keepNotificationServiceExtension", rc)
 
     def test_malformed_block_is_rejected(self):
         for rc in (configure.BEGIN, configure.END,

@@ -18,7 +18,7 @@ class SearchContracts(unittest.TestCase):
         ids['chatLocks'] = {0}
         ids['secondSpace'] = {0}
         ids['emergency'] = {0, 1}
-        ids['autoUpdate'] = {0, 1, 2}
+        ids['autoUpdate'] = {0, 1, 2, 5}
         ids['chatStats'] = {0, 1, 2}
         ids['feed'] = {1, 3, 7, 8, 9, 10, 11}
         for destination, name in enums.items():

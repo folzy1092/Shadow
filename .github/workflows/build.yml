@@ -181,7 +181,22 @@ jobs:
             echo "::error::Telegram.ipa not found after build"; exit 1
           fi
           echo "Found IPA at: $IPA_PATH"
+          # Two IPAs. Telegram-push.ipa is the build as is, with the notification
+          # service extension; in-app auto-update installs it when the owner has
+          # imported the extension's own profile. Telegram.ipa (published as
+          # Shadow.ipa) drops PlugIns/ so Sideloadly/ESign installs stay a single
+          # bundle; they re-sign it anyway, so the broken ad-hoc seal is moot.
+          cp "$IPA_PATH" "$OUTPUT_PATH/Telegram-push.ipa"
           cp "$IPA_PATH" "$OUTPUT_PATH/Telegram.ipa"
+          chmod u+w "$OUTPUT_PATH/Telegram.ipa" "$OUTPUT_PATH/Telegram-push.ipa"
+          if unzip -Z1 "$OUTPUT_PATH/Telegram.ipa" | grep -q '^Payload/Telegram.app/PlugIns/'; then
+            zip -q -d "$OUTPUT_PATH/Telegram.ipa" 'Payload/Telegram.app/PlugIns/*'
+          fi
+          if unzip -Z1 "$OUTPUT_PATH/Telegram.ipa" | grep -q '^Payload/Telegram.app/PlugIns/'; then
+            echo "::error::PlugIns/ still in Telegram.ipa"; exit 1
+          fi
+          unzip -Z1 "$OUTPUT_PATH/Telegram-push.ipa" | grep -q '^Payload/Telegram.app/PlugIns/NotificationService.appex/' \
+            || echo "::warning::Telegram-push.ipa has no NotificationService.appex"
 
           # collect dsym (best-effort; do not fail the build if missing)
           mkdir -p build/DSYMs
@@ -204,7 +219,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Shadow-IPA-${{ env.BUILD_NUMBER }}
-          path: /Users/Shared/telegram-ios/build/artifacts/Telegram.ipa
+          path: |
+            /Users/Shared/telegram-ios/build/artifacts/Telegram.ipa
+            /Users/Shared/telegram-ios/build/artifacts/Telegram-push.ipa
           if-no-files-found: error
           retention-days: 30
 
@@ -221,14 +238,18 @@ jobs:
           TAG="build-${BUILD_NUMBER}"
           # Fixed asset name: .../releases/download/build-N/Shadow.ipa is the
           # direct link for this build, .../releases/latest/download/Shadow.ipa
-          # always points at the newest one.
+          # always points at the newest one. Shadow-push.ipa (the same build with
+          # the notification service extension) is what auto-update installs
+          # when an extension profile is imported (ShadowNotificationServiceSigning.swift).
           ASSET="$RUNNER_TEMP/Shadow.ipa"
+          PUSH_ASSET="$RUNNER_TEMP/Shadow-push.ipa"
           cp /Users/Shared/telegram-ios/build/artifacts/Telegram.ipa "$ASSET"
+          cp /Users/Shared/telegram-ios/build/artifacts/Telegram-push.ipa "$PUSH_ASSET"
           NOTES="$(printf '%s' "$COMMIT_MSG" | head -n 30)"
           # Builds run in parallel: if a newer build already published, this
           # one must not take over releases/latest (the in-app update check).
           LATEST="$(python3 build-system/ci/shadow_latest_flag.py "$GITHUB_REPOSITORY" "$BUILD_NUMBER")"
-          gh release create "$TAG" "$ASSET" \
+          gh release create "$TAG" "$ASSET" "$PUSH_ASSET" \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
             --title "Shadow ${APP_VERSION}-${FORK_VERSION} (${BUILD_NUMBER})" \
@@ -255,9 +276,11 @@ jobs:
           TAG="build-${BUILD_NUMBER}"
           ASSET="$RUNNER_TEMP/Shadow.ipa"
           [ -f "$ASSET" ] || cp /Users/Shared/telegram-ios/build/artifacts/Telegram.ipa "$ASSET"
+          PUSH_ASSET="$RUNNER_TEMP/Shadow-push.ipa"
+          [ -f "$PUSH_ASSET" ] || cp /Users/Shared/telegram-ios/build/artifacts/Telegram-push.ipa "$PUSH_ASSET"
           NOTES="$(printf '%s' "$COMMIT_MSG" | head -n 30)"
           LATEST="$(python3 build-system/ci/shadow_latest_flag.py folzy1092/tgfork "$BUILD_NUMBER")"
-          gh release create "$TAG" "$ASSET" \
+          gh release create "$TAG" "$ASSET" "$PUSH_ASSET" \
             --repo folzy1092/tgfork \
             --target main \
             --title "Shadow ${APP_VERSION}-${FORK_VERSION} (${BUILD_NUMBER})" \

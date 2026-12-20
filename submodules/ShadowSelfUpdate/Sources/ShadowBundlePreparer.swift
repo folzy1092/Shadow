@@ -5,8 +5,9 @@ import Foundation
 // - main bundle id = the installed one (ESign installs ph.telegra.Telegra);
 //   extension ids and BGTask ids follow the same prefix;
 // - only the extensions the installed copy has are kept (whatever the
-//   installer kept or dropped worked for this certificate), the same for Watch;
-// - every kept extension embeds the same profile as the app.
+//   installer kept or dropped worked for this certificate), the same for Watch,
+//   plus any extension that has a profile of its own (extensionProfiles);
+// - a kept extension embeds its own profile, else the same one as the app.
 //
 // Foundation only, so it is unit-tested by the Foundation suite.
 public enum ShadowBundlePreparer {
@@ -72,7 +73,9 @@ public enum ShadowBundlePreparer {
         return identifier
     }
 
-    public static func prepare(app: URL, installed: Installed, profileURL: URL?) throws -> Summary {
+    // extensionProfiles: folder name in PlugIns ("NotificationService.appex")
+    // -> that extension's own .mobileprovision.
+    public static func prepare(app: URL, installed: Installed, profileURL: URL?, extensionProfiles: [String: URL] = [:]) throws -> Summary {
         guard !installed.bundleId.isEmpty else {
             throw PrepareError.noInstalledBundleId
         }
@@ -97,7 +100,8 @@ public enum ShadowBundlePreparer {
         if let names = try? fileManager.contentsOfDirectory(atPath: plugInsURL.path) {
             for name in names.sorted() where name.hasSuffix(".appex") {
                 let appex = plugInsURL.appendingPathComponent(name, isDirectory: true)
-                if !installed.plugIns.contains(name) {
+                let ownProfileURL = extensionProfiles[name]
+                if !installed.plugIns.contains(name) && ownProfileURL == nil {
                     try fileManager.removeItem(at: appex)
                     removed.append(name)
                     continue
@@ -122,8 +126,8 @@ public enum ShadowBundlePreparer {
                 }
                 let embedded = appex.appendingPathComponent("embedded.mobileprovision")
                 try? fileManager.removeItem(at: embedded)
-                if let profileURL {
-                    try fileManager.copyItem(at: profileURL, to: embedded)
+                if let embeddedProfileURL = ownProfileURL ?? profileURL {
+                    try fileManager.copyItem(at: embeddedProfileURL, to: embedded)
                 }
             }
             if kept.isEmpty {

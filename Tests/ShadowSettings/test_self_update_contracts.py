@@ -52,6 +52,17 @@ class ZsignContracts(unittest.TestCase):
         header = (ZSIGN / "PublicHeaders/Zsign/ShadowZsign.h").read_text(encoding="utf-8")
         self.assertIn("NS_SWIFT_NAME(sign(appPath:provisionPath:p12Path:password:))", header)
         self.assertIn("NS_SWIFT_NAME(check(provisionPath:p12Path:password:))", header)
+        self.assertIn("NS_SWIFT_NAME(sign(appPath:provisionPath:extensionProvisionPaths:p12Path:password:))", header)
+
+    def test_extension_profiles_use_multi_asset_signing(self):
+        wrapper = (ZSIGN / "Sources/ShadowZsign.mm").read_text(encoding="utf-8")
+        self.assertIn("list<ZSignAsset> assets;", wrapper)
+        self.assertIn("bundle.SignFolder(&assets,", wrapper)
+        # The app's profile goes first: zsign falls back to the front asset.
+        multi = wrapper.split("extensionProvisionPaths:(NSArray", 1)[1]
+        self.assertLess(multi.index("provisionPath.UTF8String"), multi.index("for (NSString* extensionPath in extensionProvisionPaths)"))
+        bundle = (ZSIGN / "Sources/bundle.cpp").read_text(encoding="utf-8")
+        self.assertIn("m_strApplicationId", bundle)
 
 
 class SelfUpdateContracts(unittest.TestCase):
@@ -158,6 +169,49 @@ class SelfUpdateContracts(unittest.TestCase):
         self.assertIn("Tests/ShadowSettings/SelfUpdateTests.swift", script)
         self.assertIn("submodules/ShadowSelfUpdate/Sources/ShadowInstallLinks.swift", script)
         self.assertIn("submodules/ShadowSelfUpdate/Sources/ShadowInstallDiagnostics.swift", script)
+        self.assertIn("submodules/ShadowSelfUpdate/Sources/ShadowNotificationServiceSigning.swift", script)
+
+
+class NotificationServiceBuildContracts(unittest.TestCase):
+    """2.9.0: the notification service extension ships in Shadow-push.ipa and survives auto-update."""
+
+    def test_bazel_keeps_only_the_notification_service(self):
+        build = (ROOT / "Telegram/BUILD").read_text(encoding="utf-8")
+        self.assertIn('name = "keepNotificationServiceExtension"', build)
+        self.assertIn('name = "notificationServiceOnlySetting"', build)
+        branch = '":notificationServiceOnlySetting": [":NotificationServiceExtension" + notificationServiceExtensionVersion],'
+        self.assertIn(branch, build)
+        # Listed before the plain disableExtensions branch of the same select.
+        self.assertLess(build.index(branch), build.index('":disableExtensionsSetting": [],'))
+        rc = (ROOT / ".bazelrc").read_text(encoding="utf-8")
+        self.assertIn("build --//Telegram:disableExtensions", rc)
+        self.assertIn("build --//Telegram:keepNotificationServiceExtension", rc)
+
+    def test_ci_publishes_both_ipas(self):
+        workflow = (ROOT / ".github/workflows/build.yml").read_text(encoding="utf-8")
+        self.assertIn("zip -q -d \"$OUTPUT_PATH/Telegram.ipa\" 'Payload/Telegram.app/PlugIns/*'", workflow)
+        self.assertIn("Telegram-push.ipa", workflow)
+        self.assertGreaterEqual(workflow.count('"$ASSET" "$PUSH_ASSET"'), 2)
+        self.assertIn("Shadow-push.ipa", workflow)
+
+    def test_updater_takes_the_push_build_with_its_profile(self):
+        updater = read("ShadowSelfUpdate/Sources/ShadowSelfUpdater.swift")
+        self.assertIn("ShadowNotificationServiceSigning.pushAssetURL(for: ipaURL)", updater)
+        self.assertIn("case .http(404)? = error as? UpdateError", updater)
+        self.assertIn("extensionProfiles: extensionProfiles)", updater)
+        self.assertIn("extensionProvisionPaths: extensionProvisionPaths", updater)
+        store = read("ShadowSelfUpdate/Sources/ShadowSigningStore.swift")
+        self.assertIn('"signing.NotificationService.mobileprovision"', store)
+        self.assertIn("ShadowNotificationServiceSigning.problem(with: profile", store)
+        screen = read("SettingsUI/Sources/ShadowAutoUpdateController.swift")
+        self.assertIn("importNotificationServiceProfile(from: url)", screen)
+        self.assertIn('title: "Профиль NotificationService"', screen)
+
+    def test_extension_derives_the_shared_group(self):
+        # The store's App Group check must match what the extension opens.
+        signing = read("ShadowSelfUpdate/Sources/ShadowNotificationServiceSigning.swift")
+        self.assertIn('return "group." + appBundleId', signing)
+        self.assertIn('appBundleId + ".NotificationService"', signing)
 
 
 class CompactCameraTileContracts(unittest.TestCase):

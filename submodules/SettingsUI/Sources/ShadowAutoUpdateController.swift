@@ -12,10 +12,15 @@ import ShadowSelfUpdate
 // updates on this device (ShadowSigningStore). With both chosen, "Обновить"
 // appears next to "Скачать IPA" in the Shadow hub (ShadowSelfUpdater).
 // Device-level: not per account, not in settings backups, not synced.
+// Optional third file: the notification service extension's own profile. With
+// it, updates install Shadow-push.ipa and keep the extension, which decrypts
+// pushes relayed through the owner's server
+// (ShadowNotificationServiceSigning).
 
 private enum ShadowAutoUpdateSection: Int32 {
     case files
     case info
+    case push
     case actions
 }
 
@@ -25,6 +30,9 @@ private enum ShadowAutoUpdateEntry: ItemListNodeEntry {
     case password(String)
     case filesFooter
     case profileInfo(String)
+    case pushProfile(String)
+    case pushInfo(String)
+    case pushRemove
     case check(Bool)
     case checkStatus(String)
     case remove(Bool)
@@ -35,6 +43,8 @@ private enum ShadowAutoUpdateEntry: ItemListNodeEntry {
             return ShadowAutoUpdateSection.files.rawValue
         case .profileInfo:
             return ShadowAutoUpdateSection.info.rawValue
+        case .pushProfile, .pushInfo, .pushRemove:
+            return ShadowAutoUpdateSection.push.rawValue
         case .check, .checkStatus, .remove:
             return ShadowAutoUpdateSection.actions.rawValue
         }
@@ -47,9 +57,12 @@ private enum ShadowAutoUpdateEntry: ItemListNodeEntry {
         case .password: return 2
         case .filesFooter: return 3
         case .profileInfo: return 4
-        case .check: return 5
-        case .checkStatus: return 6
-        case .remove: return 7
+        case .pushProfile: return 5
+        case .pushInfo: return 6
+        case .pushRemove: return 7
+        case .check: return 8
+        case .checkStatus: return 9
+        case .remove: return 10
         }
     }
 
@@ -76,6 +89,16 @@ private enum ShadowAutoUpdateEntry: ItemListNodeEntry {
             return ItemListTextItem(presentationData: presentationData, text: .plain("Тот же сертификат и профиль, которыми подписан установленный Shadow (например, в ESign). Файлы хранятся только на этом устройстве, пароль — в Keychain; в резервную копию настроек они не попадают."), sectionId: self.section)
         case let .profileInfo(text):
             return ItemListTextItem(presentationData: presentationData, text: .plain(text), sectionId: self.section)
+        case let .pushProfile(label):
+            return ItemListDisclosureItem(presentationData: presentationData, title: "Профиль NotificationService", label: label, sectionId: self.section, style: .blocks, action: {
+                coordinator.pick(.notificationServiceProfile)
+            })
+        case let .pushInfo(text):
+            return ItemListTextItem(presentationData: presentationData, text: .plain(text), sectionId: self.section)
+        case .pushRemove:
+            return ItemListActionItem(presentationData: presentationData, title: "Убрать профиль NotificationService", kind: .destructive, alignment: .natural, sectionId: self.section, style: .blocks, action: {
+                coordinator.removeNotificationServiceProfile()
+            })
         case let .check(enabled):
             return ItemListActionItem(presentationData: presentationData, title: "Проверить сертификат", kind: enabled ? .generic : .disabled, alignment: .natural, sectionId: self.section, style: .blocks, action: {
                 if enabled {
@@ -98,6 +121,7 @@ private final class ShadowAutoUpdateCoordinator: NSObject, UIDocumentPickerDeleg
     enum PickKind {
         case certificate
         case profile
+        case notificationServiceProfile
     }
 
     weak var controller: ViewController?
@@ -155,7 +179,7 @@ private final class ShadowAutoUpdateCoordinator: NSObject, UIDocumentPickerDeleg
             switch kind {
             case .certificate:
                 type = UTType(filenameExtension: "p12") ?? .pkcs12
-            case .profile:
+            case .profile, .notificationServiceProfile:
                 type = UTType(filenameExtension: "mobileprovision", conformingTo: .data) ?? .data
             }
             picker = UIDocumentPickerViewController(forOpeningContentTypes: [type], asCopy: true)
@@ -188,6 +212,8 @@ private final class ShadowAutoUpdateCoordinator: NSObject, UIDocumentPickerDeleg
                         try ShadowSigningStore.shared.importCertificate(from: url)
                     case .profile:
                         try ShadowSigningStore.shared.importProfile(from: url)
+                    case .notificationServiceProfile:
+                        try ShadowSigningStore.shared.importNotificationServiceProfile(from: url)
                     }
                 } catch {
                     failure = error.localizedDescription
@@ -237,8 +263,13 @@ private final class ShadowAutoUpdateCoordinator: NSObject, UIDocumentPickerDeleg
         }
     }
 
+    func removeNotificationServiceProfile() {
+        ShadowSigningStore.shared.removeNotificationServiceProfile()
+        self.checkStatus.set(nil)
+    }
+
     func confirmRemove() {
-        let alert = UIAlertController(title: "Удалить сертификат и профиль?", message: "Автообновление выключится до выбора новой пары.", preferredStyle: .alert)
+        let alert = UIAlertController(title: "Удалить сертификат и профили?", message: "Автообновление выключится до выбора новой пары. Профиль NotificationService тоже удалится.", preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: "Отмена", style: .cancel))
         alert.addAction(UIAlertAction(title: "Удалить", style: .destructive, handler: { [weak self] _ in
             ShadowSigningStore.shared.removeAll()
@@ -277,6 +308,29 @@ private func shadowAutoUpdateProfileText(_ profile: ShadowProvisioningProfile?) 
     return lines.joined(separator: "\n")
 }
 
+private func shadowAutoUpdatePushText(_ store: ShadowSigningStore) -> String {
+    let installedId = Bundle.main.bundleIdentifier ?? "?"
+    let extensionId = ShadowNotificationServiceSigning.bundleId(forApp: installedId)
+    let group = ShadowNotificationServiceSigning.appGroup(forApp: installedId)
+    let installedHasExtension = ShadowBundlePreparer.Installed.current().plugIns.contains(ShadowNotificationServiceSigning.appexName)
+    var lines: [String] = []
+    if !store.hasNotificationServiceProfile {
+        lines.append("Нужен для уведомлений через собственный сервер: без NotificationService iOS показывает только «Новое сообщение». Создайте в Apple Developer App ID \(extensionId) с App Groups (\(group)), профиль Development на него с тем же сертификатом и выберите его здесь. Следующее «Обновить» поставит сборку с NotificationService.")
+    } else if let problem = store.notificationServiceProfileProblem() {
+        lines.append("✕ " + problem)
+        lines.append("Пока профиль не подходит, обновление ставится без NotificationService.")
+    } else if let profile = store.notificationServiceProfile {
+        lines.append("App ID: \(profile.bundleIdPattern)")
+        if let expiration = profile.expirationDate {
+            lines.append("Действует до " + shadowAutoUpdateDateFormatter.string(from: expiration))
+        }
+        lines.append("App Group: \(group)")
+        lines.append("Следующее «Обновить» поставит сборку с NotificationService.")
+    }
+    lines.append(installedHasExtension ? "В установленной копии NotificationService есть." : "В установленной копии NotificationService нет.")
+    return lines.joined(separator: "\n")
+}
+
 func shadowAutoUpdateController(context: AccountContext, focus: ShadowSettingsSearchItem? = nil) -> ViewController {
     var focusedIndex: Int?
     let coordinator = ShadowAutoUpdateCoordinator()
@@ -291,8 +345,13 @@ func shadowAutoUpdateController(context: AccountContext, focus: ShadowSettingsSe
             .password(store.hasPassword ? "Задан" : "Не задан"),
             .filesFooter,
             .profileInfo(shadowAutoUpdateProfileText(store.profile)),
-            .check(store.isConfigured && !checking)
+            .pushProfile(store.hasNotificationServiceProfile ? "Выбран" : "Не выбран"),
+            .pushInfo(shadowAutoUpdatePushText(store))
         ]
+        if store.hasNotificationServiceProfile {
+            entries.append(.pushRemove)
+        }
+        entries.append(.check(store.isConfigured && !checking))
         if let checkStatus {
             entries.append(.checkStatus(checkStatus))
         }
