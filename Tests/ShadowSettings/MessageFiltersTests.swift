@@ -33,6 +33,18 @@ struct MessageFiltersTests {
         check(Set(migrated.map { $0.id }).count == 2, "Migration ids unique")
         check(ShadowMessageFilterMatcher(filters: migrated).hides(text: "пишет @DOMRF_BANK"), "Migrated phrase still matches")
 
+        let first = ShadowMessageFilter(id: 1, expression: "один")
+        let top = ShadowMessageFilter(id: Int64.max, expression: "последний", enabled: false)
+        check(ShadowMessageFilter.nextId(in: [first]) == 2, "Ordinary IDs still increase")
+        check(ShadowMessageFilter.nextId(in: [first, top]) == 2, "A full-width ID leaves other IDs available")
+        let duplicate = ShadowMessageFilter(id: 1, expression: "два", caseInsensitive: false)
+        let missing = ShadowMessageFilter(id: 0, expression: "три", reversed: true)
+        let repaired = ShadowMessageFilter.normalizingIds([first, top, duplicate, missing])
+        check(repaired.map { $0.id } == [1, Int64.max, 2, 3], "Keep existing first IDs and repair only conflicts")
+        check(repaired.map { $0.expression } == [first, top, duplicate, missing].map { $0.expression }, "Matching order is unchanged")
+        check(!repaired[1].enabled && !repaired[2].caseInsensitive && repaired[3].reversed, "Flags survive normalization")
+        check(ShadowMessageFilter.normalizingIds(repaired) == repaired, "Normalization is idempotent")
+
         print("Shadow message filters: \(count) checks passed")
     }
 }
