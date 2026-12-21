@@ -21,6 +21,24 @@ public enum ShadowReadAllAccountsPolicy {
         return active[record] == session
     }
 
+    /// Order is the original consent order. A timeout is not an empty but valid snapshot.
+    /// Removed/hidden/replaced sessions are neither targets nor part of the visible timeout count.
+    public static func consentTargets<Record: Hashable, Session: Equatable, Target>(
+        replies: [(record: Record, session: Session, target: Target?)],
+        active: [Record: Session]
+    ) -> (targets: [Target], timedOut: Int) {
+        var targets: [Target] = []
+        var timedOut = 0
+        for reply in replies where containsSameSession(reply.record, session: reply.session, in: active) {
+            if let target = reply.target {
+                targets.append(target)
+            } else {
+                timedOut += 1
+            }
+        }
+        return (targets, timedOut)
+    }
+
     public enum Outcome {
         case succeeded
         case failed

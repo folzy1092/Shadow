@@ -26,6 +26,17 @@ struct ReadAllAccountsTests {
         precondition(frozen == 2 && Policy.highestKnownBoundary(afterConfirmation) == 3)
         precondition(Policy.highestKnownBoundary([0, Int32.max - 1]) == nil)
 
+        // A ready empty account is a confirmed participant; an unresponsive account is not.
+        typealias Reply = (record: Int, session: String, target: [Int]?)
+        let replies: [Reply] = [(1, "A", [4, 8]), (2, "B", nil), (3, "C", []),
+                                (4, "old", [7]), (5, "gone", nil)]
+        let mixed = Policy.consentTargets(replies: replies, active: [1: "A", 2: "B", 3: "C", 4: "new", 6: "extra"])
+        precondition(mixed.targets == [[4, 8], []] && mixed.timedOut == 1)
+        let stale = Policy.consentTargets(replies: replies, active: [4: "new", 6: "extra"])
+        precondition(stale.targets.isEmpty && stale.timedOut == 0)
+        let onlyTimeout = Policy.consentTargets(replies: replies, active: [2: "B"])
+        precondition(onlyTimeout.targets.isEmpty && onlyTimeout.timedOut == 1)
+
         let first = Policy.Counts(outcomes: [.succeeded, .excluded, .failed])
         let second = Policy.Counts(outcomes: [.timedOut, .stopped, .succeeded])
         let result = first + second

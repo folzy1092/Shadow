@@ -25,6 +25,9 @@ final class ShadowReadAllAccountsAction {
         let boundaries: [EngineMessage.Id]
     }
 
+    private typealias SnapshotReply = (record: AccountRecordId, session: ObjectIdentifier, target: Target?)
+    private typealias Consent = (targets: [Target], timedOut: Int)
+
     private struct LiveAccess {
         var running: Bool
         var accounts: [AccountRecordId: ObjectIdentifier]
@@ -106,24 +109,49 @@ final class ShadowReadAllAccountsAction {
         guard !ShadowDisguise.shared.hidesSettings, !self.checking, !self.running, self.confirmation == nil else { return }
         self.checking = true
         let _ = (self.session(context)
+        |> then(.single(.unavailable))
         |> take(1)
-        |> mapToSignal { session -> Signal<[Target], NoError> in
+        |> timeout(5.0, queue: .mainQueue(), alternate: .single(.unavailable))
+        |> mapToSignal { session -> Signal<[SnapshotReply], NoError> in
             guard session.canStart, !session.accounts.isEmpty else { return .single([]) }
-            return combineLatest(session.accounts.map { account in
-                account.engine.messages.shadowVisibleReadBoundaries()
-                |> map { Target(context: account, boundaries: $0) }
+            return combineLatest(session.accounts.map { account -> Signal<SnapshotReply, NoError> in
+                let record = account.account.id
+                let identity = ObjectIdentifier(account.account)
+                // A slow Postbox must not discard snapshots already available on other accounts.
+                return account.engine.messages.shadowVisibleReadBoundaries()
+                |> map { boundaries -> SnapshotReply in
+                    return (record, identity, Target(context: account, boundaries: boundaries))
+                }
+                // A disposed account may complete without producing a Postbox value.
+                |> then(.single((record, identity, nil)))
+                |> timeout(5.0, queue: .mainQueue(), alternate: .single((record, identity, nil)))
+                |> take(1)
             })
         }
-        |> timeout(5.0, queue: .mainQueue(), alternate: .single([]))
-        |> deliverOnMainQueue).startStandalone(next: { [weak self] targets in
+        |> deliverOnMainQueue
+        |> mapToSignal { [weak self] replies -> Signal<Consent, NoError> in
+            guard let self, !replies.isEmpty else { return .single(([], 0)) }
+            // Revalidate before even counting or showing accounts, not only after consent.
+            return self.session(context)
+            |> then(.single(.unavailable))
+            |> take(1)
+            |> timeout(5.0, queue: .mainQueue(), alternate: .single(.unavailable))
+            |> map { current -> Consent in
+                guard current.canStart else { return ([], 0) }
+                return ShadowReadAllAccountsPolicy.consentTargets(replies: replies, active: current.identities)
+            }
+        }
+        |> deliverOnMainQueue).startStandalone(next: { [weak self] consent in
             guard let self else { return }
             self.checking = false
             guard !ShadowDisguise.shared.hidesSettings else { return }
+            let targets = consent.targets
             guard !targets.isEmpty else {
-                toast("Нет доступных аккаунтов для этой команды.")
+                toast(consent.timedOut == 0 ? "Нет доступных аккаунтов для этой команды." : "Аккаунты не ответили. Прочтения не отправлены.")
                 return
             }
-            let alert = textAlertController(context: context, title: "Прочитать на сервере?", text: "Аккаунтов: \(targets.count). Отметки уйдут для уже известных сообщений в обычных чатах и архиве, даже при включённом Призраке. Скрытые аккаунты, защищённые и секретные чаты, отдельные метки @ и тем не затрагиваются. Отменить отправленные прочтения нельзя.", actions: [
+            let skipped = consent.timedOut == 0 ? "" : " Не ответили: \(consent.timedOut). Они будут пропущены."
+            let alert = textAlertController(context: context, title: "Прочитать на сервере?", text: "Аккаунтов: \(targets.count).\(skipped) Отметки уйдут для уже известных сообщений в обычных чатах и архиве, даже при включённом Призраке. Скрытые аккаунты, защищённые и секретные чаты, отдельные метки @ и тем не затрагиваются. Отменить отправленные прочтения нельзя.", actions: [
                 TextAlertAction(type: .genericAction, title: "Отмена", action: {}),
                 TextAlertAction(type: .defaultAction, title: "Прочитать", action: { [weak self] in
                     self?.begin(context: context, confirmed: targets, toast: toast)

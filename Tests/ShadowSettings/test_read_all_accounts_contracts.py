@@ -19,6 +19,18 @@ class ReadAllAccountsContracts(unittest.TestCase):
         self.assertEqual(action.count(".shadowReadVisibleChatsExplicitly("), 1)
         self.assertNotIn("switchToAccount", action)
 
+    def test_snapshot_timeout_is_per_account_and_late_results_do_not_expand_consent(self):
+        action = (ROOT / "submodules/ChatListUI/Sources/ShadowReadAllAccountsAction.swift").read_text()
+        capture = action.split("return combineLatest(session.accounts.map { account", 1)[1].split("            })", 1)[0]
+        self.assertIn("account.engine.messages.shadowVisibleReadBoundaries()", capture)
+        self.assertIn("alternate: .single((record, identity, nil))", capture)
+        self.assertIn("then(.single((record, identity, nil)))", capture)
+        self.assertGreater(capture.index("|> take(1)"), capture.index("|> timeout("))
+        self.assertNotIn("alternate: .single([])", action)
+        self.assertIn("consentTargets(replies: replies, active: current.identities)", action)
+        self.assertLess(action.index("guard !targets.isEmpty"), action.index("let alert = textAlertController"))
+        self.assertIn("confirmed: targets", action)
+
     def test_single_account_header_uses_the_profile_queue_and_shares_the_prompt_guard(self):
         chat = (ROOT / "submodules/ChatListUI/Sources/ChatListController.swift").read_text()
         action = (ROOT / "submodules/ChatListUI/Sources/ShadowReadAllAccountsAction.swift").read_text()
