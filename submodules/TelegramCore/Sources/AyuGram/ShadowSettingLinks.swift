@@ -319,6 +319,7 @@ public enum ShadowSettingLinks {
         ShadowSettingLink(screen: "customization", slug: "folders-bottom", entryId: 15, key: "foldersAtBottom", title: "Папки снизу"),
         ShadowSettingLink(screen: "customization", slug: "hide-bottom-search", entryId: 16, key: "hideBottomSearch", title: "Убрать поиск снизу"),
         ShadowSettingLink(screen: "customization", slug: "compact-bottom", entryId: 17, key: "compactBottomBar", title: "Уменьшить интерфейс снизу"),
+        ShadowSettingLink(screen: "customization", slug: "hide-settings-avatar-count", entryId: 144, key: "hideOtherAccountsSettingsBadge", title: "Скрыть цифру на вкладке «Настройки»", since: "2.9.2"),
         ShadowSettingLink(screen: "customization", slug: "bottom-bar-hiding", entryId: 92, key: "bottomBarScrollMode", title: "Скрытие нижней панели", choices: ["Всегда показывать", "Скрывать при прокрутке вниз", "Скрывать и показывать при остановке", "Скрывать при прокрутке вверх и вниз"]),
         ShadowSettingLink(screen: "customization", slug: "profile-id", entryId: 20, key: "showProfileId", title: "ID профиля (Bot API)"),
         ShadowSettingLink(screen: "customization", slug: "profile-dc", entryId: 21, key: "showProfileDC", title: "Дата-центр (DC)"),

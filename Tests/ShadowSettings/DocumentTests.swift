@@ -32,6 +32,11 @@ struct DocumentTests {
         let full = try ShadowSettingsDocument.decode(fixture("{\"spoofProfilePhoneValue\":\"+7 000\",\"customBannerEnabled\":true,\"messageFilters\":\"[]\"}"))
         check(full.settings["spoofProfilePhoneValue"] == .text("+7 000") && full.settings["customBannerEnabled"] == .bool(true) && full.settings["messageFilters"] == .text("[]"), "Profile spoof, banner and lists are transferable")
         expectFailure("Lists must be JSON text") { _ = try ShadowSettingsDocument.decode(fixture("{\"messageFilters\":[1]}")) }
+        for hideBadge in [false, true] {
+            let badge = try ShadowSettingsDocument(settings: ["hideOtherAccountsSettingsBadge": .bool(hideBadge)])
+            let decodedBadge = try ShadowSettingsDocument.decode(badge.encoded())
+            check(decodedBadge.settings == ["hideOtherAccountsSettingsBadge": .bool(hideBadge)], "Settings tab badge is a portable local preference")
+        }
         let partial = try ShadowSettingsDocument.decode(fixture("{\"compactBottomBar\":true}"))
         check(partial.settings["ghostMode"] == nil, "Missing values must remain absent")
         let filterPlaceholder = try ShadowSettingsDocument.decode(fixture("{\"messageFilterShowPlaceholder\":false}"))

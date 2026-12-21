@@ -129,6 +129,21 @@ final class SettingsModelTests: XCTestCase {
         XCTAssertEqual(settingsTabBadge(notificationsWarning: false, validatePhone: false, validatePassword: true, otherAccountsUnread: 0), .attention)
     }
 
+    func testOtherAccountsUnreadCanBeHiddenOnlyOnSettingsTab() {
+        let accounts = [SettingsAccount(id: 1, unread: 4), SettingsAccount(id: 2, unread: 5)]
+        let unread = accounts.reduce(Int32(0)) { $0 + $1.unread }
+        let visible = settingsTabOtherAccountsUnread(otherAccountsUnread: unread, notificationsFromAllAccounts: true, hideUnreadBadge: false)
+        XCTAssertEqual(settingsTabBadge(notificationsWarning: false, validatePhone: false, validatePassword: false, otherAccountsUnread: visible), .count(9))
+        let hidden = settingsTabOtherAccountsUnread(otherAccountsUnread: unread, notificationsFromAllAccounts: true, hideUnreadBadge: true)
+        XCTAssertEqual(settingsTabBadge(notificationsWarning: false, validatePhone: false, validatePassword: false, otherAccountsUnread: hidden), SettingsTabBadge.none)
+        XCTAssertEqual(settingsTabBadge(notificationsWarning: true, validatePhone: false, validatePassword: false, otherAccountsUnread: hidden), .attention)
+        XCTAssertEqual(settingsTabOtherAccountsUnread(otherAccountsUnread: unread, notificationsFromAllAccounts: false, hideUnreadBadge: false), 0)
+        XCTAssertEqual(settingsTabOtherAccountsUnread(otherAccountsUnread: nil, notificationsFromAllAccounts: true, hideUnreadBadge: false), 0)
+        var facts = SettingsFacts()
+        facts.otherAccounts = accounts
+        XCTAssertEqual(settingsSections(facts).first { $0.section == .accounts }?.rows, accounts.map(SettingsRow.account) + [.addAccount])
+    }
+
     func testDevicesLabel() {
         XCTAssertEqual(settingsDevicesLabel(otherSessions: nil, qrLoginEnabled: true), .empty)
         XCTAssertEqual(settingsDevicesLabel(otherSessions: 0, qrLoginEnabled: true), .addDevice)

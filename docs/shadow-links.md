@@ -163,6 +163,7 @@
 | `shadow://customization/chat-voice-speeds` | Чаты со своей скоростью (только открыть) |
 | `shadow://customization/folders-bottom` | Папки снизу |
 | `shadow://customization/hide-bottom-search` | Убрать поиск снизу |
+| `shadow://customization/hide-settings-avatar-count` | Скрыть цифру на вкладке «Настройки» |
 | `shadow://customization/compact-bottom` | Уменьшить интерфейс снизу |
 | `shadow://customization/bottom-bar-hiding` | Скрытие нижней панели, `?value=0…3` |
 | `shadow://customization/profile-id` | ID профиля (Bot API) |

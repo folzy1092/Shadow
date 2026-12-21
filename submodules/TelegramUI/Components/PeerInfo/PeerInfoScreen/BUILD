@@ -108,6 +108,7 @@ swift_library(
         "//submodules/StatisticsUI",
         "//submodules/StickerPackPreviewUI",
         "//submodules/StickerResources",
+        "//submodules/TelegramUI/Components/Settings/SettingsModel",
         "//submodules/TelegramUI/Components/StorageUsageScreen",
         "//submodules/TelegramUI/Components/Stories/StoryContainerScreen",
         "//submodules/SSignalKit/SSignalKit",

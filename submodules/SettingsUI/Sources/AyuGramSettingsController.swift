@@ -1034,6 +1034,7 @@ private enum AyuCustomizationEntry: ItemListNodeEntry {
     case hideBottomSearch(Bool)
     case compactBottomBar(Bool)
     case bottomBarScrollMode(Int32)
+    case hideOtherAccountsSettingsBadge(Bool)
     case bottomBarFooter
 
     case profilesHeader
@@ -1093,7 +1094,7 @@ private enum AyuCustomizationEntry: ItemListNodeEntry {
             return AyuCustomizationSection.chats.rawValue
         case .businessBotHeader, .businessBotPinned, .businessBotPinnedLayout, .businessBotPinnedFirst, .businessBotPinnedCompact, .businessBotFooter:
             return AyuCustomizationSection.businessBot.rawValue
-        case .bottomBarHeader, .foldersAtBottom, .hideBottomSearch, .compactBottomBar, .bottomBarScrollMode, .bottomBarFooter:
+        case .bottomBarHeader, .foldersAtBottom, .hideBottomSearch, .compactBottomBar, .bottomBarScrollMode, .hideOtherAccountsSettingsBadge, .bottomBarFooter:
             return AyuCustomizationSection.bottomBar.rawValue
         case .profilesHeader, .showProfileId, .showProfileDC, .showRegistrationDate, .showChatStreak, .hideOwnPhoneNumber, .profilesFooter:
             return AyuCustomizationSection.profiles.rawValue
@@ -1180,6 +1181,7 @@ private enum AyuCustomizationEntry: ItemListNodeEntry {
         case .hideBottomSearch: return 16
         case .compactBottomBar: return 17
         case .bottomBarScrollMode: return 92
+        case .hideOtherAccountsSettingsBadge: return 144
         case .bottomBarFooter: return 18
         case .profilesHeader: return 19
         case .showProfileId: return 20
@@ -1227,6 +1229,7 @@ private enum AyuCustomizationEntry: ItemListNodeEntry {
         case .editedIndicatorText: return (2, 1)
         case .deletedIndicatorText: return (2, 2)
         case .bottomBarScrollMode: return (17, 1)
+        case .hideOtherAccountsSettingsBadge: return (17, 2)
         case .showChatStreak: return (22, 1)
         case .hideStoriesBar: return (12, 1)
         case .hideGiftButton: return (12, 2)
@@ -1516,8 +1519,12 @@ private enum AyuCustomizationEntry: ItemListNodeEntry {
             return ItemListSwitchItem(presentationData: presentationData, title: "Уменьшить интерфейс снизу", value: value, sectionId: self.section, style: .blocks, updated: { value in
                 arguments.updateCompactBottomBar(value)
             })
+        case let .hideOtherAccountsSettingsBadge(value):
+            return ItemListSwitchItem(presentationData: presentationData, title: "Скрыть цифру на вкладке «Настройки»", value: value, sectionId: self.section, style: .blocks, updated: { value in
+                arguments.updateSetting { $0.hideOtherAccountsSettingsBadge = value }
+            })
         case .bottomBarFooter:
-            return ItemListTextItem(presentationData: presentationData, text: .plain("«Папки снизу» показывают папки чатов над нижней панелью. «Убрать поиск снизу» скрывает нижнюю кнопку поиска, чтобы поиск не дублировался (верхняя строка поиска не затрагивается). «Уменьшить интерфейс снизу» делает нижнюю панель компактнее. Все три переключателя работают независимо. Режим «Скрывать при прокрутке вверх и вниз» возвращает панель после полной остановки списка, включая инерцию."), sectionId: self.section)
+            return ItemListTextItem(presentationData: presentationData, text: .plain("«Папки снизу» показывают папки чатов над нижней панелью. «Убрать поиск снизу» скрывает нижнюю кнопку поиска, чтобы поиск не дублировался (верхняя строка поиска не затрагивается). «Уменьшить интерфейс снизу» делает нижнюю панель компактнее. Переключатели работают независимо. Режим «Скрывать при прокрутке вверх и вниз» возвращает панель после полной остановки списка, включая инерцию. «Скрыть цифру на вкладке „Настройки“» убирает только общий счётчик на аватаре. Цифры рядом с аккаунтами, уведомления и непрочитанные чаты остаются."), sectionId: self.section)
         case .profilesHeader:
             return ItemListSectionHeaderItem(presentationData: presentationData, text: "ПРОФИЛЬ", sectionId: self.section)
         case let .showProfileId(value):
@@ -1718,6 +1725,7 @@ private func ayuCustomizationEntries(settings: AyuGramSettings, chatVoiceSpeedCo
     entries.append(.hideBottomSearch(settings.hideBottomSearch))
     entries.append(.compactBottomBar(settings.compactBottomBar))
     entries.append(.bottomBarScrollMode(settings.bottomBarScrollMode))
+    entries.append(.hideOtherAccountsSettingsBadge(settings.hideOtherAccountsSettingsBadge))
     entries.append(.bottomBarFooter)
 
     entries.append(.profilesHeader)

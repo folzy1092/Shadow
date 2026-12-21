@@ -45,6 +45,7 @@ public enum ShadowSettingsTransfer {
         "disableStoryCameraSwipe": \.disableStoryCameraSwipe,
         "foldersAtBottom": \.foldersAtBottom,
         "hideBottomSearch": \.hideBottomSearch,
+        "hideOtherAccountsSettingsBadge": \.hideOtherAccountsSettingsBadge,
         "compactBottomBar": \.compactBottomBar,
         "allowSaveRestrictedContent": \.allowSaveRestrictedContent,
         "roundVideoUseBackCamera": \.roundVideoUseBackCamera,

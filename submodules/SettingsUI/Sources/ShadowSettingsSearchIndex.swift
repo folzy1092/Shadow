@@ -57,6 +57,7 @@ enum ShadowSettingsSearchIndex {
         ShadowSettingsSearchItem(destination: .customization, entryId: 12, title: "Скрыть папку «Все чаты»", description: "Не показывать общую папку", keywords: "hide all chats folder"),
         ShadowSettingsSearchItem(destination: .customization, entryId: 15, title: "Папки снизу", description: "Разместить папки над нижней панелью", keywords: "folders bottom"),
         ShadowSettingsSearchItem(destination: .customization, entryId: 16, title: "Скрыть поиск снизу", description: "Убрать кнопку поиска из нижней панели", keywords: "hide bottom search"),
+        ShadowSettingsSearchItem(destination: .customization, entryId: 144, title: "Скрыть цифру на вкладке «Настройки»", description: "Общий счётчик других аккаунтов на аватаре в нижней панели. Цифры рядом с аккаунтами остаются.", keywords: "непрочитанные уведомления красная цифра счетчик значок бейдж аватар аккаунты badge unread settings tab"),
         ShadowSettingsSearchItem(destination: .customization, entryId: 17, title: "Компактная нижняя панель", description: "Меньшая высота, без подписей вкладок", keywords: "compact bottom tab bar бар"),
         ShadowSettingsSearchItem(destination: .customization, entryId: 20, title: "ID в профиле", description: "Показать числовой ID пользователя", keywords: "profile user id"),
         ShadowSettingsSearchItem(destination: .customization, entryId: 21, title: "Дата-центр в профиле", description: "Показать DC фотографии", keywords: "profile data center dc"),

@@ -338,6 +338,7 @@ public struct AyuGramSettings: Codable, Equatable {
     // Hide the floating search button that normally sits in the bottom tab
     // bar next to Contacts/Chats/Settings. The main search field at the top
     // of the chat list is never affected.
+    public var hideOtherAccountsSettingsBadge: Bool = false
     public var hideBottomSearch: Bool
     // Render the bottom tab bar (Contacts/Chats/Settings) without text labels
     // and at a reduced height, similar to a compact iOS tab bar.
@@ -933,6 +934,7 @@ public struct AyuGramSettings: Codable, Equatable {
         self.hideAllChatsFolder = ((try container.decodeIfPresent(Int32.self, forKey: "hideAllChatsFolder")) ?? 0) != 0
         self.disableStoryCameraSwipe = ((try container.decodeIfPresent(Int32.self, forKey: "disableStoryCameraSwipe")) ?? 0) != 0
         self.foldersAtBottom = ((try container.decodeIfPresent(Int32.self, forKey: "foldersAtBottom")) ?? 0) != 0
+        self.hideOtherAccountsSettingsBadge = ((try container.decodeIfPresent(Int32.self, forKey: "hideOtherAccountsSettingsBadge")) ?? 0) != 0
         self.hideBottomSearch = ((try container.decodeIfPresent(Int32.self, forKey: "hideBottomSearch")) ?? 0) != 0
         self.compactBottomBar = ((try container.decodeIfPresent(Int32.self, forKey: "compactBottomBar")) ?? 0) != 0
         let bottomBarScrollMode = try container.decodeIfPresent(Int32.self, forKey: "bottomBarScrollMode") ?? 0
@@ -1077,6 +1079,7 @@ public struct AyuGramSettings: Codable, Equatable {
         try container.encode((self.hideAllChatsFolder ? 1 : 0) as Int32, forKey: "hideAllChatsFolder")
         try container.encode((self.disableStoryCameraSwipe ? 1 : 0) as Int32, forKey: "disableStoryCameraSwipe")
         try container.encode((self.foldersAtBottom ? 1 : 0) as Int32, forKey: "foldersAtBottom")
+        try container.encode((self.hideOtherAccountsSettingsBadge ? 1 : 0) as Int32, forKey: "hideOtherAccountsSettingsBadge")
         try container.encode((self.hideBottomSearch ? 1 : 0) as Int32, forKey: "hideBottomSearch")
         try container.encode((self.compactBottomBar ? 1 : 0) as Int32, forKey: "compactBottomBar")
         try container.encode(self.bottomBarScrollMode, forKey: "bottomBarScrollMode")

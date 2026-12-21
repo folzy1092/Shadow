@@ -279,6 +279,14 @@ public func settingsAddAccountLimit(current: SettingsAccountKind, others: [Setti
     return (count, limit, count >= limit)
 }
 
+/// Numeric badge input for the Settings tab only. Neither setting changes the counts stored for each account.
+public func settingsTabOtherAccountsUnread(otherAccountsUnread: Int32?, notificationsFromAllAccounts: Bool, hideUnreadBadge: Bool) -> Int32 {
+    guard notificationsFromAllAccounts, !hideUnreadBadge else {
+        return 0
+    }
+    return otherAccountsUnread ?? 0
+}
+
 /// The Settings tab's badge (today's tab item).
 public enum SettingsTabBadge: Equatable {
     case none

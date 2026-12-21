@@ -39,6 +39,7 @@ import TextFormat
 import StatisticsUI
 import StickerResources
 import SettingsUI
+import SettingsModel
 import ChatListUI
 import CallListUI
 import AccountUtils
@@ -6928,12 +6929,13 @@ public final class PeerInfoScreenImpl: ViewController, PeerInfoScreen, KeyShortc
                 return disposables
             }
             
-            let accountTabBarAvatarBadge: Signal<Int32, NoError> = combineLatest(notificationsFromAllAccounts, avatarPeerAndOthersBadge)
-            |> map { notificationsFromAllAccounts, avatarPeerAndOthersBadge -> Int32 in
-                if !notificationsFromAllAccounts {
-                    return 0
-                }
-                return avatarPeerAndOthersBadge.1 ?? 0
+            // Shadow: apply the preference only to the numeric tab badge, not to the underlying account data.
+            let hideUnreadBadge = ayuGramSettings(postbox: context.account.postbox)
+            |> map { $0.hideOtherAccountsSettingsBadge }
+            |> distinctUntilChanged
+            let accountTabBarAvatarBadge: Signal<Int32, NoError> = combineLatest(notificationsFromAllAccounts, avatarPeerAndOthersBadge, hideUnreadBadge)
+            |> map { notificationsFromAllAccounts, avatarPeerAndOthersBadge, hideUnreadBadge -> Int32 in
+                return settingsTabOtherAccountsUnread(otherAccountsUnread: avatarPeerAndOthersBadge.1, notificationsFromAllAccounts: notificationsFromAllAccounts, hideUnreadBadge: hideUnreadBadge)
             }
             |> distinctUntilChanged
             
