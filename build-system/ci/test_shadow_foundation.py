@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """Compile and run Foundation-only tests with the actual Swift compiler."""
+from collections import deque
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+import argparse
+import os
 import shutil
 import subprocess
 import tempfile
@@ -8,7 +12,39 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[2]
 
 
+def compile_and_run(cases, compile_case, run_case, jobs):
+    """Compile a bounded window, but run tests serially in their original order.
+
+    Some suites touch the same process-external state (e.g. UserDefaults).
+    One failing compile or executable stops consumption of new cases.
+    """
+    if jobs < 1:
+        raise ValueError("jobs must be positive")
+    remaining = iter(cases)
+    pending = deque()
+    with ThreadPoolExecutor(max_workers=jobs) as pool:
+        def submit_one():
+            case = next(remaining, None)
+            if case is not None:
+                pending.append(pool.submit(compile_case, case))
+
+        try:
+            for _ in range(jobs):
+                submit_one()
+            while pending:
+                executable = pending.popleft().result()
+                run_case(executable)
+                submit_one()
+        finally:
+            for future in pending:
+                future.cancel()
+
+
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--jobs", type=int, choices=(1, 2), default=min(2, os.cpu_count() or 1),
+                        help="parallel Swift compilations; test executables always run serially")
+    args = parser.parse_args()
     compiler = shutil.which('swiftc')
     if compiler is None:
         raise SystemExit('Swift compiler unavailable. Foundation tests were NOT run.')
@@ -69,7 +105,8 @@ def main():
         ('self-update', ('submodules/ShadowSelfUpdate/Sources/ShadowProvisioningProfile.swift', 'submodules/ShadowSelfUpdate/Sources/ShadowBundlePreparer.swift', 'submodules/ShadowSelfUpdate/Sources/ShadowLocalTLSIdentity.swift', 'submodules/ShadowSelfUpdate/Sources/ShadowInstallLinks.swift', 'submodules/ShadowSelfUpdate/Sources/ShadowInstallDiagnostics.swift', 'submodules/ShadowSelfUpdate/Sources/ShadowNotificationServiceSigning.swift'), 'Tests/ShadowSettings/SelfUpdateTests.swift'),
     ]
     with tempfile.TemporaryDirectory(prefix='shadow-foundation-tests-') as directory:
-        for name, sources, tests in cases:
+        def compile_case(case):
+            name, sources, tests = case
             if isinstance(sources, str):
                 sources = (sources,)
             executable = Path(directory) / (name + '-tests')
@@ -77,7 +114,9 @@ def main():
                 compiler, '-warnings-as-errors', '-o', str(executable),
                 *(str(ROOT / source) for source in sources), str(ROOT / tests),
             ], check=True)
-            subprocess.run([str(executable)], check=True)
+            return executable
+
+        compile_and_run(cases, compile_case, lambda exe: subprocess.run([str(exe)], check=True), args.jobs)
 
 
 if __name__ == '__main__':
