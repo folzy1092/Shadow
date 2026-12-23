@@ -97,6 +97,7 @@ Step-by-step setup (what the owner does, what a server agent does):
 | `SHADOW_RELAY_ALLOWED_NETWORKS` | Telegram's `149.154.160.0/20,91.108.0.0/16` | empty = accept anyone |
 | `SHADOW_RELAY_TRUST_FORWARDED` | `0` | `1` reads the client address from `X-Forwarded-For` (only behind your own proxy) |
 | `SHADOW_RELAY_FALLBACK_TITLE` / `_BODY` | `Shadow` / `Новое сообщение` | shown if the phone cannot decrypt |
+| `SHADOW_RELAY_COMPACT_MEDIA` | `1` | `0` restores the legacy formatting for voice/video messages and stickers on compatible Shadow clients; restart relay after changing |
 
 ## Answers to Telegram
 

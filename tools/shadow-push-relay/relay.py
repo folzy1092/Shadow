@@ -110,6 +110,7 @@ class RelayConfig:
     fallback_body: str = "Новое сообщение"
     allowed_networks: tuple = ()
     trust_forwarded: bool = False
+    compact_media: bool = True
 
 
 def parse_header_params(value: str) -> dict:
@@ -156,6 +157,8 @@ def build_apns_request(config: RelayConfig, key_id: str, body: bytes, salt: str,
         "dh": dh,
         "k": key_id,
     }
+    if not config.compact_media:
+        payload["shadow_compact_media"] = 0
     encoded = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     headers = {
         "apns-push-type": "alert",
@@ -263,6 +266,7 @@ def config_from_environment() -> tuple:
         fallback_body=os.environ.get("SHADOW_RELAY_FALLBACK_BODY", "Новое сообщение"),
         allowed_networks=parse_networks(networks),
         trust_forwarded=os.environ.get("SHADOW_RELAY_TRUST_FORWARDED", "0") == "1",
+        compact_media=os.environ.get("SHADOW_RELAY_COMPACT_MEDIA", "1") != "0",
     )
     with open(required("SHADOW_APNS_KEY_FILE"), "r", encoding="ascii") as key_file:
         key_pem = key_file.read()

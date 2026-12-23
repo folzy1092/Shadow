@@ -483,47 +483,30 @@ private func avatarImage(path: String?, peer: Peer, availableReplyColors: Engine
     }
 }
 
-private func storeTemporaryImage(path: String, fileExtension: String) -> String {
-    let imagesPath = NSTemporaryDirectory() + "/aps-data"
-    let _ = try? FileManager.default.createDirectory(at: URL(fileURLWithPath: imagesPath), withIntermediateDirectories: true, attributes: nil)
-
-    let tempPath = imagesPath + "\(path.persistentHashValue).\(fileExtension)"
-    if FileManager.default.fileExists(atPath: tempPath) {
-        return tempPath
-    }
-
-    let _ = try? FileManager.default.copyItem(at: URL(fileURLWithPath: path), to: URL(fileURLWithPath: tempPath))
-
-    return tempPath
-}
-
 @available(iOS 15.0, *)
 private func peerAvatar(mediaBox: MediaBox, accountPeerId: PeerId, peer: Peer, availableReplyColors: EngineAvailableColorOptions, isStory: Bool) -> INImage? {
     if let resource = smallestImageRepresentation(peer.profileImageRepresentations)?.resource, let path = mediaBox.completedResourcePath(resource) {
         let cachedPath = mediaBox.cachedRepresentationPathForId(resource.id.stringRepresentation, representationId: "intents\(isStory ? "-story2" : "").png", keepDuration: .shortLived)
-        if let _ = fileSize(cachedPath), !"".isEmpty {
-            return INImage(url: URL(fileURLWithPath: storeTemporaryImage(path: cachedPath, fileExtension: "jpg")))
-        } else {
-            let image = avatarImage(path: path, peer: peer, availableReplyColors: availableReplyColors, letters: peer.displayLetters, size: CGSize(width: 50.0, height: 50.0), isStory: isStory)
-            if let data = image.pngData() {
-                let _ = try? FileManager.default.removeItem(atPath: cachedPath)
-                let _ = try? data.write(to: URL(fileURLWithPath: cachedPath), options: .atomic)
-            }
-
-            return INImage(url: URL(fileURLWithPath: storeTemporaryImage(path: cachedPath, fileExtension: "jpg")))
+        if let data = try? Data(contentsOf: URL(fileURLWithPath: cachedPath)), !data.isEmpty {
+            return INImage(imageData: data)
+        }
+        let image = avatarImage(path: path, peer: peer, availableReplyColors: availableReplyColors, letters: peer.displayLetters, size: CGSize(width: 50.0, height: 50.0), isStory: isStory)
+        if let data = image.pngData() {
+            let _ = try? data.write(to: URL(fileURLWithPath: cachedPath), options: .atomic)
+            return INImage(imageData: data)
         }
     }
 
     let cachedPath = mediaBox.cachedRepresentationPathForId(notificationLettersAvatarCacheKey(letters: peer.displayLetters, gradientIndex: notificationAvatarGradientIndex(peer: peer, availableReplyColors: availableReplyColors), isStory: isStory), representationId: "intents.png", keepDuration: .shortLived)
-    if let _ = fileSize(cachedPath) {
-        return INImage(url: URL(fileURLWithPath: storeTemporaryImage(path: cachedPath, fileExtension: "jpg")))
-    } else {
-        let image = avatarImage(path: nil, peer: peer, availableReplyColors: availableReplyColors, letters: peer.displayLetters, size: CGSize(width: 50.0, height: 50.0), isStory: isStory)
-        if let data = image.pngData() {
-            let _ = try? data.write(to: URL(fileURLWithPath: cachedPath), options: .atomic)
-        }
-        return INImage(url: URL(fileURLWithPath: storeTemporaryImage(path: cachedPath, fileExtension: "jpg")))
+    if let data = try? Data(contentsOf: URL(fileURLWithPath: cachedPath)), !data.isEmpty {
+        return INImage(imageData: data)
     }
+    let image = avatarImage(path: nil, peer: peer, availableReplyColors: availableReplyColors, letters: peer.displayLetters, size: CGSize(width: 50.0, height: 50.0), isStory: isStory)
+    if let data = image.pngData() {
+        let _ = try? data.write(to: URL(fileURLWithPath: cachedPath), options: .atomic)
+        return INImage(imageData: data)
+    }
+    return nil
 }
 
 @available(iOSApplicationExtension 10.0, iOS 10.0, *)
@@ -567,11 +550,16 @@ private struct NotificationContent: CustomStringConvertible {
     var isLockedMessage: String?
     // Set only for web messages. Keep the route even if preview text is hidden.
     var shadowPreviewKey: String?
+    var shadowCompactMediaKind: String?
+    var shadowCompactMediaLabel: String?
+    var shadowPreviewLanguage = "en"
 
     mutating func shadowHidePreview() {
         self.title = nil
         self.subtitle = nil
         self.sender = nil
+        self.senderImage = nil
+        self.shadowCompactMediaKind = nil
         self.recipientAccountName = nil
         self.isLockedMessage = self.isLockedMessage ?? ShadowWebPush.genericBody
         self.body = self.isLockedMessage
@@ -596,6 +584,11 @@ private struct NotificationContent: CustomStringConvertible {
                 }
             } else if file.isInstantVideo {
                 kind = "ROUND"
+                for attribute in file.attributes {
+                    if case let .Video(duration, _, _, _, _, _) = attribute, duration.isFinite, duration > 0, duration <= Double(Int32.max) {
+                        seconds = Int(duration)
+                    }
+                }
             } else if file.isSticker {
                 kind = "STICKER"
             } else if file.isAnimated {
@@ -608,6 +601,11 @@ private struct NotificationContent: CustomStringConvertible {
                 kind = "DOC"
             }
         } else {
+            return
+        }
+        if let compactKind = self.shadowCompactMediaKind, compactKind == kind,
+           let compactBody = ShadowWebPush.compactMediaBody(kind: kind, seconds: seconds, localizedLabel: self.shadowCompactMediaLabel, languageCode: self.shadowPreviewLanguage) {
+            self.body = compactBody
             return
         }
         guard let label = ShadowWebPush.mediaTitle(kind, seconds: seconds) else { return }
@@ -697,7 +695,7 @@ private struct NotificationContent: CustomStringConvertible {
     }
 
     func generate() -> UNNotificationContent {
-        var content = UNMutableNotificationContent()
+        let content = UNMutableNotificationContent()
         
 
         let names = NotificationNames(title: self.title, senderName: self.sender?.name, silent: self.silent, recipientAccountName: self.recipientAccountName)
@@ -809,9 +807,9 @@ private struct NotificationContent: CustomStringConvertible {
                 }
 
                 do {
-                    content = try content.updating(from: displayedIntent) as! UNMutableNotificationContent
+                    return try content.updating(from: displayedIntent)
                 } catch let e {
-                    print("Exception: \(e)")
+                    Logger.shared.log("NotificationService", "Communication notification update failed: \(e)")
                 }
             }
         }
@@ -975,7 +973,8 @@ private final class NotificationServiceHandler {
                 ApplicationSpecificSharedDataKeys.inAppNotificationSettings,
                 ApplicationSpecificSharedDataKeys.voiceCallSettings,
                 ApplicationSpecificSharedDataKeys.automaticMediaDownloadSettings,
-                SharedDataKeys.loggingSettings
+                SharedDataKeys.loggingSettings,
+                SharedDataKeys.localizationSettings
             ])
         )
         |> take(1)
@@ -1007,6 +1006,7 @@ private final class NotificationServiceHandler {
                 }
             }
 
+            let localizationSettings = sharedData.entries[SharedDataKeys.localizationSettings]?.get(LocalizationSettings.self)
             let inAppNotificationSettings = sharedData.entries[ApplicationSpecificSharedDataKeys.inAppNotificationSettings]?.get(InAppNotificationSettings.self) ?? InAppNotificationSettings.defaultSettings
             
             let voiceCallSettings: VoiceCallSettings
@@ -1356,6 +1356,24 @@ private final class NotificationServiceHandler {
                                 content.shadowPreviewKey = previewKey
                                 if isLockedMessage != nil || !inAppNotificationSettings.displayPreviews || ShadowWebPush.hiddenPreview(previewKey) || peerId.namespace == Namespaces.Peer.SecretChat {
                                     content.shadowHidePreview()
+                                } else if ShadowWebPush.usesCompactMedia(payload[ShadowWebPush.RelayPayloadKey.compactMedia]),
+                                          let kind = ShadowWebPush.compactMediaKind(previewKey),
+                                          let localizationKey = ShadowWebPush.compactMediaLocalizationKey(kind) {
+                                    content.shadowCompactMediaKind = kind
+                                    content.shadowPreviewLanguage = localizationSettings?.primaryComponent.languageCode ?? "en"
+                                    let components = [localizationSettings?.primaryComponent, localizationSettings?.secondaryComponent].compactMap { $0 }
+                                    for component in components {
+                                        if let entry = component.localization.entries.first(where: { entry in
+                                            if case let .string(key, value) = entry {
+                                                return key == localizationKey && !value.isEmpty
+                                            }
+                                            return false
+                                        }), case let .string(_, value) = entry {
+                                            content.shadowCompactMediaLabel = value
+                                            break
+                                        }
+                                    }
+                                    content.body = ShadowWebPush.compactMediaBody(kind: kind, localizedLabel: content.shadowCompactMediaLabel, languageCode: content.shadowPreviewLanguage)
                                 }
                             }
 
@@ -2271,14 +2289,14 @@ private final class NotificationServiceHandler {
                                                 if message.hidesMediaInNotifications || !messagesForNotification(transaction: transaction, id: message.id, alwaysReturnMessage: true).displayContents {
                                                     content.shadowHidePreview()
                                                 }
-                                                if content.isLockedMessage == nil, !message.text.isEmpty,
+                                                if content.isLockedMessage == nil, content.shadowCompactMediaKind == nil, !message.text.isEmpty,
                                                    content.body == ShadowWebPush.mediaTitle(previewKey) || (previewKey.hasSuffix("_TEXT") && content.body == ShadowWebPush.genericBody) {
                                                     content.body = message.text
                                                 }
                                                 updateCurrentContent(content)
                                             }
                                             if let message = storedMessage, content.isLockedMessage == nil, !message.containsSecretMedia, !message.attributes.contains(where: { $0 is MediaSpoilerMessageAttribute }) {
-                                                if enableInlineEmoji, (!webPush || (content.body != nil && content.body == message.text)), let author = message.author {
+                                                if enableInlineEmoji, content.shadowCompactMediaKind == nil, (!webPush || (content.body != nil && content.body == message.text)), let author = message.author {
                                                     let authorTitle = author.debugDisplayTitle
                                                     var needsPrefix = false
                                                     if message.id.peerId.namespace == Namespaces.Peer.CloudGroup {

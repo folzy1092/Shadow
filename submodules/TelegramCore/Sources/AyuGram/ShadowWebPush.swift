@@ -20,6 +20,7 @@ public enum ShadowWebPush {
         public static let salt = "salt"
         public static let senderKey = "dh"
         public static let keyId = "k"
+        public static let compactMedia = "shadow_compact_media"
     }
 
     public enum DecryptionError: Error, Equatable {
@@ -298,6 +299,57 @@ public enum ShadowWebPush {
         case "ALBUM", "MEDIA": return "Вложения"
         default: return nil
         }
+    }
+
+    /// Only message media types whose description cannot contain a caption.
+    /// Do not rewrite text, reactions, or control pushes based on their contents.
+    public static func compactMediaKind(_ key: String) -> String? {
+        guard !hiddenPreview(key), let prefix = ["MESSAGE_", "CHAT_MESSAGE_", "CHANNEL_MESSAGE_"].first(where: { key.hasPrefix($0) }) else {
+            return nil
+        }
+        switch String(key.dropFirst(prefix.count)) {
+        case "AUDIO", "VOICE": return "VOICE"
+        case "ROUND", "ROUNDVIDEO": return "ROUND"
+        case "STICKER": return "STICKER"
+        default: return nil
+        }
+    }
+
+    public static func compactMediaLocalizationKey(_ kind: String) -> String? {
+        switch kind {
+        case "VOICE": return "Message.Audio"
+        case "ROUND": return "Message.VideoMessage"
+        case "STICKER": return "Message.Sticker"
+        default: return nil
+        }
+    }
+
+    public static func compactMediaBody(kind: String, seconds: Int? = nil, localizedLabel: String? = nil, languageCode: String = "en") -> String? {
+        let russian = languageCode.lowercased().split(separator: "-").first == "ru"
+        let fallback: String
+        let icon: String
+        switch kind {
+        case "VOICE":
+            fallback = russian ? "Голосовое" : "Voice message"
+            icon = "🎙"
+        case "ROUND":
+            fallback = russian ? "Видеосообщение" : "Video message"
+            icon = "📹"
+        case "STICKER":
+            return localizedLabel.flatMap { $0.isEmpty ? nil : $0 } ?? (russian ? "Стикер" : "Sticker")
+        default: return nil
+        }
+        if let seconds, seconds > 0 {
+            return "\(icon) \(seconds / 60):" + String(format: "%02d", seconds % 60)
+        }
+        return icon + " " + (localizedLabel.flatMap { $0.isEmpty ? nil : $0 } ?? fallback)
+    }
+
+    /// Older relays omit this key. Compact previews are the default; only an
+    /// explicit opt-out from the relay restores the legacy formatting.
+    public static func usesCompactMedia(_ value: Any?) -> Bool {
+        guard let value = value as? NSNumber else { return true }
+        return value.intValue != 0
     }
 
     public static func previewBody(key: String, description: String?, arguments: [String]) -> String {

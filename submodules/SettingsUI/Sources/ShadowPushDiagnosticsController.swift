@@ -255,6 +255,7 @@ public func shadowPushDiagnosticsController(context: AccountContext) -> ViewCont
     application-identifier: \(value("application-identifier"))
     Team Identifier: \(value("com.apple.developer.team-identifier"))
     aps-environment: \(value("aps-environment"))
+    Communication Notifications: \(value("com.apple.developer.usernotifications.communication"))
     keychain-access-groups: \(value("keychain-access-groups"))
     application-groups: \(value("com.apple.security.application-groups"))
     Build: \(ShadowPushDiagnostics.telegramSandbox ? "DEBUG" : "release")

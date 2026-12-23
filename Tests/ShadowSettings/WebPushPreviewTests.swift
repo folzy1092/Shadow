@@ -23,6 +23,21 @@ struct WebPushPreviewTests {
         precondition(ShadowWebPush.mediaTitle("VOICE", seconds: 65) == "Голосовое · 1:05")
         precondition(ShadowWebPush.normalizedServerUrl("http://example.com") == nil)
         precondition(ShadowWebPush.normalizedServerUrl(" https://example.com/ ") == "https://example.com")
+        precondition(ShadowWebPush.compactMediaKind("MESSAGE_AUDIO") == "VOICE")
+        precondition(ShadowWebPush.compactMediaKind("CHAT_MESSAGE_ROUND") == "ROUND")
+        precondition(ShadowWebPush.compactMediaKind("CHANNEL_MESSAGE_STICKER") == "STICKER")
+        for key in ["MESSAGE_TEXT", "MESSAGE_PHOTO", "MESSAGE_NOTEXT", "READ_HISTORY", "REACTION_STICKER", "MESSAGE_REACTION_STICKER"] {
+            precondition(ShadowWebPush.compactMediaKind(key) == nil)
+        }
+        precondition(ShadowWebPush.compactMediaBody(kind: "VOICE", seconds: 24) == "🎙 0:24")
+        precondition(ShadowWebPush.compactMediaBody(kind: "ROUND", seconds: 15) == "📹 0:15")
+        precondition(ShadowWebPush.compactMediaBody(kind: "VOICE", languageCode: "ru") == "🎙 Голосовое")
+        precondition(ShadowWebPush.compactMediaBody(kind: "STICKER", languageCode: "ru") == "Стикер")
+        precondition(ShadowWebPush.compactMediaBody(kind: "STICKER", localizedLabel: "Aufkleber", languageCode: "de") == "Aufkleber")
+        precondition(ShadowWebPush.compactMediaLocalizationKey("STICKER") == "Message.Sticker")
+        precondition(ShadowWebPush.usesCompactMedia(nil))
+        precondition(!ShadowWebPush.usesCompactMedia(0))
+        precondition(ShadowWebPush.usesCompactMedia(1))
         print("Web push previews, hidden messages, service events and routes passed")
     }
 }

@@ -200,3 +200,18 @@ def test_low_urgency_and_zero_ttl():
     )
     assert headers["apns-priority"] == "5"
     assert headers["apns-expiration"] == "0"
+
+
+def test_compact_media_policy_does_not_change_encrypted_payload():
+    body = b"encrypted bytes"
+    for enabled in (True, False):
+        _, payload = relay.build_apns_request(
+            relay.RelayConfig(topic=TOPIC, compact_media=enabled), KEY_ID, body, "s", "d", None, "high", 1000.0
+        )
+        message = json.loads(payload)
+        assert base64.b64decode(message["wp"]) == body
+        assert message["aps"]["mutable-content"] == 1
+        if enabled:
+            assert "shadow_compact_media" not in message
+        else:
+            assert message["shadow_compact_media"] == 0
