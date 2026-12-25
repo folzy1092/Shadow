@@ -29,7 +29,6 @@ extension ShadowSettingsTransfer {
         "voiceTimeFormat": \.voiceTimeFormat,
         "replyTimecodeMode": \.replyTimecodeMode,
         "bottomBarScrollMode": \.bottomBarScrollMode,
-        "feedPosition": \.feedPosition,
         "businessBotPinnedLayout": \.businessBotPinnedLayout,
         "silentSendMode": \.silentSendMode,
         "mediaSendQuality": \.mediaSendQuality,

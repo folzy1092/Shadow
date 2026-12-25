@@ -146,6 +146,7 @@
 | `shadow://customization/translate-templates` | Шаблоны перевода (открыть) |
 | `shadow://customization/unlimited-favorites` | Безлимитное избранное (стикеры и GIF) |
 | `shadow://customization/compact-chats` | Компактный список чатов |
+| `shadow://customization/chat-snow` | Снег в чатах (пауза при энергосбережении iOS или Telegram) |
 | `shadow://customization/chat-banners` | Фоны чатов |
 | `shadow://customization/chat-banners-photos` | Фоны чатов: фото и чаты (только открыть) |
 | `shadow://customization/business-bot-pinned` | Закреп при бизнес-боте |
@@ -216,18 +217,6 @@
 | `shadow://filters/ads-groups` | Реклама в группах |
 | `shadow://filters/ads-forwarded` | Реклама в пересланных |
 | `shadow://filters/ads-hide-completely` | Скрывать рекламу полностью |
-
-**Лента**
-
-| Ссылка | Тумблер |
-|---|---|
-| `shadow://feed/enabled` | Лента (бета) |
-| `shadow://feed/position` | Где кнопка ленты (`?value=0` левее контактов, `1` между чатами и профилем, `2` правее профиля) |
-| `shadow://feed/autoplay` | Автозапуск видео в ленте |
-| `shadow://feed/folders` | Папки Telegram в ленте |
-| `shadow://feed/muted` | Каналы без звука в ленте |
-| `shadow://feed/archived` | Каналы из архива в ленте |
-| `shadow://feed/mark-read` | Лента отмечает прочитанным |
 
 **Подмена профиля**
 

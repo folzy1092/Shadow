@@ -3303,7 +3303,7 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
     // it is dropped silently.
     private func shadowOpenSettingsFile(_ url: URL) {
         if ShadowDisguise.shared.hidesSettings {
-            try? FileManager.default.removeItem(at: url)
+            ShadowSettingsFile.discardInboxCopy(url)
             return
         }
         guard let file = ShadowSettingsFile.takeIncoming(url) else {

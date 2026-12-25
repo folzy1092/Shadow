@@ -39,7 +39,7 @@ public struct ShadowSettingsDocument: Codable, Equatable {
         "saveAllIncomingMedia", "mediaAutoCleanKeepPinned", "mediaAutoCleanKeepChannels",
         "mediaAutoCleanKeepBots", "showProfileId", "showProfileDC",
         "showRegistrationDate", "hideOwnPhoneNumber",
-        "hideStoriesBar", "hideGiftButton", "hideGreetingSticker", "offerGhostBeforeStories", "hidePremiumBadges", "hideSponsoredMessages", "adFilterChannels", "adFilterGroups", "adFilterForwarded", "adHideCompletely", "showChatStreak", "chatStatsCountDeleted", "feedEnabled", "feedAutoplay", "feedShowFolders", "feedIncludeMuted", "feedIncludeArchived", "feedMarkRead", "messageFilterShowPlaceholder", "spyExcludeBots", "updateChannelBeta", "unlimitedPinnedChats", "localVoiceTranscription", "voiceTimeRoundVideos", "voiceTimeInPlayer", "replyTimecode", "chatVoiceSpeed", "monochromeSettingsIcons", "compactChatList", "chatBannersEnabled", "businessBotPinned", "businessBotPinnedFirst", "businessBotPinnedCompact", "silentSend", "unlimitedFavorites", "localChatTranslation", "paperclipMenu", "paperclipPrankImitation", "inputToolbar", "onlineHistory", "activityOnline", "onlineHistorySelectedOnly", "spyExcludeChannels", "spyExcludeGroups", "saveViewedStories",
+        "hideStoriesBar", "hideGiftButton", "hideGreetingSticker", "offerGhostBeforeStories", "hidePremiumBadges", "hideSponsoredMessages", "adFilterChannels", "adFilterGroups", "adFilterForwarded", "adHideCompletely", "showChatStreak", "chatStatsCountDeleted", "chatSnow", "messageFilterShowPlaceholder", "spyExcludeBots", "updateChannelBeta", "unlimitedPinnedChats", "localVoiceTranscription", "voiceTimeRoundVideos", "voiceTimeInPlayer", "replyTimecode", "chatVoiceSpeed", "monochromeSettingsIcons", "compactChatList", "chatBannersEnabled", "businessBotPinned", "businessBotPinnedFirst", "businessBotPinnedCompact", "silentSend", "unlimitedFavorites", "localChatTranslation", "paperclipMenu", "paperclipPrankImitation", "inputToolbar", "onlineHistory", "activityOnline", "onlineHistorySelectedOnly", "spyExcludeChannels", "spyExcludeGroups", "saveViewedStories",
         "screenshotAnonymize", "screenshotAnonymizeOwn", "screenshotAnonymizeOthers", "screenshotEnabled", "screenshotAvatars", "screenshotNames", "screenshotBadges", "screenshotTime",
         "spoofProfileIdEnabled", "spoofProfileDcEnabled", "spoofProfilePhoneEnabled", "customBannerEnabled", "customProfileBackgroundEnabled", "customProfileBackgroundForOthers", "customProfileBackgroundForSettings", "customProfileBackgroundFromAvatar"
     ]
@@ -53,7 +53,7 @@ public struct ShadowSettingsDocument: Codable, Equatable {
     public static let integerKeys: Set<String> = [
         "mediaAutoCleanInterval", "attachmentSizeLimit", "editHistoryRetention", "bottomBarScrollMode", "ghostAccountMode",
         "screenshotBackground", "screenshotCustomColorARGB",
-        "settingsIconBackgroundColor", "settingsIconGlyphColor", "voiceTimeFormat", "replyTimecodeMode", "feedPosition", "businessBotPinnedLayout", "paperclipPrankSeconds", "paperclipPrankSendSeconds", "silentSendMode", "silentSendFrom", "silentSendTo", "mediaSendQuality", "activityOnlineDuration"
+        "settingsIconBackgroundColor", "settingsIconGlyphColor", "voiceTimeFormat", "replyTimecodeMode", "businessBotPinnedLayout", "paperclipPrankSeconds", "paperclipPrankSendSeconds", "silentSendMode", "silentSendFrom", "silentSendTo", "mediaSendQuality", "activityOnlineDuration"
     ]
     private static let ageIntervals: Set<Int64> = [0, 86400, 259200, 604800, 1209600, 2592000, 7776000, 15552000, 31536000]
     private static let sizeLimits: Set<Int64> = [0, 314572800, 1073741824, 2147483648, 5368709120, 6442450944, 12884901888]
@@ -139,8 +139,6 @@ public struct ShadowSettingsDocument: Codable, Equatable {
             case let .integer(number) where (key == "silentSendFrom" || key == "silentSendTo") && (0...1439).contains(number): break
             // ShadowMediaSendQuality: stock, always HD, as files.
             case let .integer(number) where key == "mediaSendQuality" && (0...2).contains(number): break
-            // ShadowFeed.Position.
-            case let .integer(number) where key == "feedPosition" && (0...3).contains(number): break
             // ShadowGhostAccountMode raw values: manual, alwaysOn, alwaysOff, followPrevious.
             case let .integer(number) where key == "ghostAccountMode" && (0...3).contains(number): break
             // Keep raw 3 valid for backward-compatible imports: old format used 3 for black.
@@ -207,38 +205,55 @@ public enum ShadowSettingsFile {
         return lower.hasSuffix("." + fileExtension) || lower.hasSuffix("." + fileExtension + ".json")
     }
 
-    // Moves an incoming file (iOS copies it to Documents/Inbox) into a fresh
-    // temporary folder and removes the Inbox copy. nil when it cannot be read.
+    // Only the system copy in this app's Documents/Inbox belongs to us.
+    // A chat's media cache and user-selected files must survive import failures.
+    public static func discardInboxCopy(_ url: URL, fileManager: FileManager = .default) {
+        guard isSettingsFile(url),
+              let documents = fileManager.urls(for: .documentDirectory, in: .userDomainMask).first,
+              url.deletingLastPathComponent().resolvingSymlinksInPath().path == documents.appendingPathComponent("Inbox").resolvingSymlinksInPath().path,
+              (try? url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true else {
+            return
+        }
+        try? fileManager.removeItem(at: url)
+    }
+
+    private static let stagingPrefix = "shadow-settings-in-"
+
     public static func takeIncoming(_ url: URL, fileManager: FileManager = .default) -> URL? {
-        let directory = fileManager.temporaryDirectory.appendingPathComponent("shadow-settings-in-" + UUID().uuidString, isDirectory: true)
+        guard url.isFileURL else { return nil }
+        let directory = fileManager.temporaryDirectory.appendingPathComponent(stagingPrefix + UUID().uuidString, isDirectory: true)
         let target = directory.appendingPathComponent(exportFileName)
         do {
-            try fileManager.createDirectory(at: directory, withIntermediateDirectories: true, attributes: nil)
             let scoped = url.startAccessingSecurityScopedResource()
             defer {
                 if scoped {
                     url.stopAccessingSecurityScopedResource()
                 }
             }
+            // Never recursively copy a directory named like a settings file.
+            let values = try url.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
+            guard values.isRegularFile == true, let size = values.fileSize, size <= ShadowSettingsDocument.maximumBytes else {
+                return nil
+            }
+            try fileManager.createDirectory(at: directory, withIntermediateDirectories: true, attributes: nil)
             try fileManager.copyItem(at: url, to: target)
         } catch {
             try? fileManager.removeItem(at: directory)
-            try? fileManager.removeItem(at: url)
             return nil
         }
-        if url.path.contains("/Inbox/") {
-            try? fileManager.removeItem(at: url)
-        }
+        discardInboxCopy(url, fileManager: fileManager)
         return target
     }
 
-    // Removes the temporary folder of a taken file.
+    // Only remove a folder created by takeIncoming, never the caller's original.
     public static func discard(_ file: URL, fileManager: FileManager = .default) {
         let directory = file.deletingLastPathComponent()
-        if directory.lastPathComponent.hasPrefix("shadow-settings-in-") {
-            try? fileManager.removeItem(at: directory)
-        } else {
-            try? fileManager.removeItem(at: file)
+        let name = directory.lastPathComponent
+        guard file.isFileURL, file.lastPathComponent == exportFileName,
+              name.hasPrefix(stagingPrefix), UUID(uuidString: String(name.dropFirst(stagingPrefix.count))) != nil,
+              directory.deletingLastPathComponent().resolvingSymlinksInPath().path == fileManager.temporaryDirectory.resolvingSymlinksInPath().path else {
+            return
         }
+        try? fileManager.removeItem(at: directory)
     }
 }

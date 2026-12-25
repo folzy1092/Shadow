@@ -15,6 +15,8 @@ struct SearchTests {
         precondition(finds("удалённые", .spy, 1))
         precondition(finds("read receipts", .ghost, 4))
         precondition(finds("нижняя компактная", .customization, 17))
+        precondition(finds("снег", .customization, 144))
+        precondition(finds("snow", .customization, 144))
         precondition(finds("export", .backup, 0))
         precondition(finds("импортировать", .backup, 1))
         precondition(ShadowSettingsSearchIndex.search("неттакогопункта123").isEmpty)
@@ -24,6 +26,6 @@ struct SearchTests {
         precondition(all.first { $0.destination == .customization && $0.entryId == 6 }?.parentEntryId == 5)
         precondition(finds("бот", .customization, 95))
         precondition(all.first { $0.destination == .customization && $0.entryId == 95 }?.parentEntryId == 94)
-        print("Shadow settings search: 17 checks passed")
+        print("Shadow settings search: 19 checks passed")
     }
 }

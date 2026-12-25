@@ -7608,6 +7608,7 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
 
         // The companion slides in with the chat, and out with it (hidden only once it is gone).
         self.chatDisplayNode.companionIsVisible = true
+        self.chatDisplayNode.setShadowSnowVisible(true)
         self.walletTransferAnimationsVisible = true
         self.chatDisplayNode.historyNode.forEachVisibleMessageItemNode { itemNode in
             itemNode.unreadMessageRangeUpdated()
@@ -8235,6 +8236,7 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
         super.viewDidDisappear(animated)
         self.forwardSideListAppearance(.didDisappear, animated: animated)
         self.chatDisplayNode.companionIsVisible = false
+        self.chatDisplayNode.setShadowSnowVisible(false)
         // Covered by another screen or popped: its unread counters are not on screen.
         self.context.account.viewTracker.updateMessageCounterContextShown(context: self.messageCounterContext, isShown: false)
         let stack = (self.navigationController as? NavigationController)?.viewControllers ?? []

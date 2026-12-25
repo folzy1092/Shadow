@@ -599,6 +599,10 @@ private func shadowOfferSettingsImport(params: OpenChatMessageParams, file: Tele
             ActionSheetTextItem(title: author.isEmpty ? "Файл настроек Shadow. Посмотреть изменения и применить их к этому аккаунту?" : "Настройки Shadow от \(author). Посмотреть изменения и применить их к этому аккаунту?", parseMarkdown: false),
             ActionSheetButtonItem(title: "Посмотреть и применить", color: .accent, action: { [weak actionSheet] in
                 actionSheet?.dismissAnimated()
+                if let size = file.size, size > Int64(ShadowSettingsDocument.maximumBytes) {
+                    params.present(textAlertController(context: context, title: "Настройки Shadow", text: ShadowSettingsTransferError.tooLarge.localizedDescription, actions: [TextAlertAction(type: .defaultAction, title: presentationData.strings.Common_OK, action: {})]), nil, .window(.root))
+                    return
+                }
                 let mediaBox = context.account.postbox.mediaBox
                 let reference: MediaResourceReference = .media(media: .message(message: MessageReference(params.message), media: file), resource: file.resource)
                 let data: Signal<String?, NoError> = Signal { subscriber in

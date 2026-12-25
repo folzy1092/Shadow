@@ -80,12 +80,7 @@ public enum ShadowSettingsTransfer {
         "adHideCompletely": \.adHideCompletely,
         "showChatStreak": \.showChatStreak,
         "chatStatsCountDeleted": \.chatStatsCountDeleted,
-        "feedEnabled": \.feedEnabled,
-        "feedAutoplay": \.feedAutoplay,
-        "feedShowFolders": \.feedShowFolders,
-        "feedIncludeMuted": \.feedIncludeMuted,
-        "feedIncludeArchived": \.feedIncludeArchived,
-        "feedMarkRead": \.feedMarkRead,
+        "chatSnow": \.chatSnow,
         "spoofProfileIdEnabled": \.spoofProfileIdEnabled,
         "spoofProfileDcEnabled": \.spoofProfileDcEnabled,
         "spoofProfilePhoneEnabled": \.spoofProfilePhoneEnabled,
@@ -188,7 +183,6 @@ public enum ShadowSettingsTransfer {
         values["bottomBarScrollMode"] = .integer(Int64(settings.bottomBarScrollMode))
         values["voiceTimeFormat"] = .integer(Int64(settings.voiceTimeFormat))
         values["replyTimecodeMode"] = .integer(Int64(settings.replyTimecodeMode))
-        values["feedPosition"] = .integer(Int64(settings.feedPosition))
         values["businessBotPinnedLayout"] = .integer(Int64(settings.businessBotPinnedLayout))
         values["paperclipPrankSeconds"] = .integer(Int64(settings.paperclipPrankSeconds))
         values["paperclipPrankSendSeconds"] = .integer(Int64(settings.paperclipPrankSendSeconds))
@@ -268,7 +262,6 @@ public enum ShadowSettingsTransfer {
                 case "bottomBarScrollMode": updated.bottomBarScrollMode = Int32(number)
                 case "voiceTimeFormat": updated.voiceTimeFormat = ShadowVoiceTime.normalized(Int32(number))
                 case "replyTimecodeMode": updated.replyTimecodeMode = ShadowReplyTimecode.normalizedMode(Int32(number))
-                case "feedPosition": updated.feedPosition = ShadowFeed.Position.normalized(Int32(clamping: number)).rawValue
                 case "businessBotPinnedLayout": updated.businessBotPinnedLayout = ShadowBusinessBotPanel.Layout.normalized(Int32(clamping: number)).rawValue
                 case "paperclipPrankSeconds": updated.paperclipPrankSeconds = ShadowPaperclip.normalizedPrankSeconds(Int32(clamping: number))
                 case "paperclipPrankSendSeconds": updated.paperclipPrankSendSeconds = ShadowPaperclip.normalizedPrankSendSeconds(Int32(clamping: number))

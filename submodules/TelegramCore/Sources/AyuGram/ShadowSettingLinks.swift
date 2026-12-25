@@ -215,11 +215,10 @@ public enum ShadowSettingLinks {
         "screenshot": "Скриншоты сообщений",
         "locks": "Замки чатов",
         "space": "Второе пространство",
-        "feed": "Лента",
         "stats": "Итоги чатов"
     ]
 
-    public static let screenOrder: [String] = ["ghost", "spy", "customization", "screenshot", "filters", "profile", "misc", "locks", "space", "feed", "stats"]
+    public static let screenOrder: [String] = ["ghost", "spy", "customization", "screenshot", "filters", "profile", "misc", "locks", "space", "stats"]
 
     public static let all: [ShadowSettingLink] = [
         // Призрак (AyuGhostEntry)
@@ -301,6 +300,7 @@ public enum ShadowSettingLinks {
         ShadowSettingLink(screen: "customization", slug: "unlimited-favorites", entryId: 131, key: "unlimitedFavorites", title: "Безлимитное избранное", icon: "star", since: "1.13.0"),
         ShadowSettingLink(screen: "customization", slug: "compact-chats", entryId: 110, key: "compactChatList", title: "Компактный список чатов"),
         ShadowSettingLink(screen: "customization", slug: "chat-banners", entryId: 122, key: "chatBannersEnabled", title: "Фоны чатов", icon: "photo", since: "1.10.0"),
+        ShadowSettingLink(screen: "customization", slug: "chat-snow", entryId: 144, key: "chatSnow", title: "Снег в чатах", icon: "snowflake"),
         ShadowSettingLink(screen: "customization", slug: "chat-banners-photos", entryId: 123, key: nil, title: "Фоны чатов: фото и чаты", parentEntryId: 122, since: "1.10.0"),
         ShadowSettingLink(screen: "customization", slug: "business-bot-pinned", entryId: 125, key: "businessBotPinned", title: "Закреп при бизнес-боте", icon: "pin", since: "1.12.0"),
         ShadowSettingLink(screen: "customization", slug: "business-bot-layout", entryId: 126, key: "businessBotPinnedLayout", title: "Закреп при бизнес-боте: вид", parentEntryId: 125, choices: ShadowBusinessBotPanel.Layout.allCases.map { $0.title }, since: "1.12.0"),
@@ -360,14 +360,6 @@ public enum ShadowSettingLinks {
         ShadowSettingLink(screen: "filters", slug: "ads-hide-completely", entryId: 40004, key: "adHideCompletely", title: "Скрывать рекламу полностью", since: "1.6.0"),
         ShadowSettingLink(screen: "stats", slug: "count-deleted", entryId: 2, key: "chatStatsCountDeleted", title: "Итоги: считать удалённые", since: "1.9.3"),
         ShadowSettingLink(screen: "stats", slug: "monthly-reminder", entryId: 1, key: nil, title: "Итоги: напоминать раз в месяц", since: "1.11.0"),
-        // Лента (shadowFeedSettingsController)
-        ShadowSettingLink(screen: "feed", slug: "enabled", entryId: 1, key: "feedEnabled", title: "Лента (бета)", since: "1.9.0"),
-        ShadowSettingLink(screen: "feed", slug: "position", entryId: 3, key: "feedPosition", title: "Где кнопка ленты", choices: ShadowFeed.Position.allCases.map { $0.title }, since: "1.9.0"),
-        ShadowSettingLink(screen: "feed", slug: "autoplay", entryId: 7, key: "feedAutoplay", title: "Автозапуск видео в ленте", since: "1.9.0"),
-        ShadowSettingLink(screen: "feed", slug: "folders", entryId: 8, key: "feedShowFolders", title: "Папки Telegram в ленте", since: "1.9.0"),
-        ShadowSettingLink(screen: "feed", slug: "muted", entryId: 9, key: "feedIncludeMuted", title: "Каналы без звука в ленте", since: "1.9.0"),
-        ShadowSettingLink(screen: "feed", slug: "archived", entryId: 10, key: "feedIncludeArchived", title: "Каналы из архива в ленте", since: "1.9.0"),
-        ShadowSettingLink(screen: "feed", slug: "mark-read", entryId: 11, key: "feedMarkRead", title: "Лента отмечает прочитанным", since: "1.9.0"),
 
         // Подмена профиля (AyuMiscEntry)
         ShadowSettingLink(screen: "profile", slug: "spoof-id", entryId: 1, key: "spoofProfileIdEnabled", title: "Подменить ID"),

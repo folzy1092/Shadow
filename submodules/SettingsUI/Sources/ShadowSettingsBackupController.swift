@@ -205,7 +205,6 @@ private final class ShadowSettingsBackupCoordinator: NSObject, UIDocumentPickerD
                     if ["ghostMode", "hideOnlineStatus", "hideTyping", "hideReadReceipts", "hideStoryViews", "sendViaScheduled", "sendWithoutOnline", "chatPrivacyRules", "ghostAccountMode"].contains(key) { return "Приватность" }
                     if ["messageFilters", "shadowBannedPeerIds", "messageFilterShowPlaceholder"].contains(key) || key.hasPrefix("adFilter") || key == "adHideCompletely" { return "Фильтры" }
                     if key.hasPrefix("spoofProfile") || key.hasPrefix("customBanner") || key.hasPrefix("customProfileBackground") { return "Профиль" }
-                    if key.hasPrefix("feed") { return "Лента" }
                     if key.hasPrefix("keep") || key.hasPrefix("save") || key.hasPrefix("spy") || key.hasPrefix("mediaAutoClean") || key == "showEditComparisonAction" || key == "attachmentSizeLimit" || key == "editHistoryRetention" || key == "allowSaveRestrictedContent" || key == "askBeforeStoryView" { return "Архив и медиа" }
                     return "Интерфейс"
                 }).sorted().joined(separator: ", ")

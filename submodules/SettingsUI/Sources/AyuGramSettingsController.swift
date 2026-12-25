@@ -148,7 +148,6 @@ private enum AyuHubEntry: ItemListNodeEntry {
     case messageScreenshot
     case filters
     case chatStats
-    case feed
     case quickReplies
     case misc
     case pushDiagnostics
@@ -171,7 +170,7 @@ private enum AyuHubEntry: ItemListNodeEntry {
             return AyuHubSection.privacy.rawValue
         case .appearanceHeader, .customization:
             return AyuHubSection.appearance.rawValue
-        case .toolsHeader, .messageScreenshot, .filters, .chatStats, .feed, .quickReplies, .misc, .pushDiagnostics:
+        case .toolsHeader, .messageScreenshot, .filters, .chatStats, .quickReplies, .misc, .pushDiagnostics:
             return AyuHubSection.tools.rawValue
         case .accountsHeader, .hiddenAccounts, .settingsSync, .backup:
             return AyuHubSection.accounts.rawValue
@@ -199,7 +198,6 @@ private enum AyuHubEntry: ItemListNodeEntry {
         case .messageScreenshot: return 31
         case .filters: return 32
         case .chatStats: return 33
-        case .feed: return 34
         case .quickReplies: return 35
         case .misc: return 36
         case .pushDiagnostics: return 37
@@ -258,8 +256,6 @@ private enum AyuHubEntry: ItemListNodeEntry {
             return row("Фильтры", "line.3.horizontal.decrease.circle.fill", ShadowIconColor.orange, "", { arguments.openFilters() })
         case .chatStats:
             return row("Итоги чатов", "chart.bar.fill", ShadowIconColor.blue, "", { arguments.openFeature(.chatStats) })
-        case .feed:
-            return row("Лента (бета)", "newspaper.fill", ShadowIconColor.orange, ayuGramSettingsCurrent.feedEnabled ? "Вкл" : "", { arguments.openFeature(.feed) })
         case .quickReplies:
             return row("Шаблоны ответов", "text.bubble.fill", ShadowIconColor.blue, "", { arguments.openFeature(.quickReplies) })
         case .misc:
@@ -310,7 +306,6 @@ func shadowSettingsSearchDestinationController(context: AccountContext, item: Sh
     case .backup: return shadowSettingsBackupController(context: context, focus: item)
     case .autoUpdate: return shadowAutoUpdateController(context: context, focus: item)
     case .chatStats: return shadowChatStatsListController(context: context)
-    case .feed: return shadowFeedSettingsController(context: context, focus: item)
     case .filters: return shadowMessageFiltersController(context: context)
     case .pushDiagnostics:
         if item.entryId == 0 {
@@ -384,8 +379,6 @@ public func ayuGramSettingsController(context: AccountContext, autoCheckUpdates:
             pushControllerImpl?(shadowEmergencyController(context: context))
         case .chatStats:
             pushControllerImpl?(shadowChatStatsListController(context: context))
-        case .feed:
-            pushControllerImpl?(shadowFeedSettingsController(context: context))
         default:
             break
         }
@@ -470,7 +463,7 @@ public func ayuGramSettingsController(context: AccountContext, autoCheckUpdates:
             entries += [.privacyHeader, .ghost(settings.ghostMode), .spy, .chatLocks, .secondSpace, .emergency]
             entries.append(.appearanceHeader)
             entries += ShadowCustomizationPart.allCases.map { .customization($0) }
-            entries += [.toolsHeader, .messageScreenshot, .filters, .chatStats, .feed, .quickReplies, .misc, .pushDiagnostics]
+            entries += [.toolsHeader, .messageScreenshot, .filters, .chatStats, .quickReplies, .misc, .pushDiagnostics]
             entries += [.accountsHeader, .hiddenAccounts, .settingsSync, .backup]
             let crashCount = ShadowCrashReports.shared.reports().count
             if crashCount > 0 {
@@ -993,6 +986,7 @@ private enum AyuCustomizationEntry: ItemListNodeEntry {
     case chatsHeader
     case hideAllChatsFolder(Bool)
     case hideStoriesBar(Bool)
+    case chatSnow(Bool)
     case hideGiftButton(Bool)
     case hideGreetingSticker(Bool)
     case hidePremiumBadges(Bool)
@@ -1089,7 +1083,7 @@ private enum AyuCustomizationEntry: ItemListNodeEntry {
         case .appearanceHeader, .showMessageSeconds, .editedIndicatorAsPencil, .editedIndicatorText, .deletedIndicatorText, .regularEmojiFirst, .doubleTapToEdit, .showExactLastSeen, .showExactLastSeenSeconds, .wideChannelPosts, .showExactViewCounts, .showForwardCount, .appearanceFooter:
             return AyuCustomizationSection.appearance.rawValue
         case .headerButtons: return AyuCustomizationSection.chats.rawValue
-        case .chatsHeader, .hideAllChatsFolder, .hideStoriesBar, .hideGiftButton, .hideGreetingSticker, .hidePremiumBadges, .hideSponsoredMessages, .unlimitedPinnedChats, .unlimitedFavorites, .localChatTranslation, .paperclipMenu, .paperclipActions, .paperclipPrankImitation, .paperclipPrankSeconds, .paperclipPrankSendSeconds, .inputToolbar, .inputToolbarButtons, .inputTranslateTemplates, .compactChatList, .chatBanners, .chatBannersList, .chatsFooter:
+        case .chatsHeader, .hideAllChatsFolder, .hideStoriesBar, .hideGiftButton, .hideGreetingSticker, .hidePremiumBadges, .hideSponsoredMessages, .unlimitedPinnedChats, .unlimitedFavorites, .localChatTranslation, .paperclipMenu, .paperclipActions, .paperclipPrankImitation, .paperclipPrankSeconds, .paperclipPrankSendSeconds, .inputToolbar, .inputToolbarButtons, .inputTranslateTemplates, .chatSnow, .compactChatList, .chatBanners, .chatBannersList, .chatsFooter:
             return AyuCustomizationSection.chats.rawValue
         case .businessBotHeader, .businessBotPinned, .businessBotPinnedLayout, .businessBotPinnedFirst, .businessBotPinnedCompact, .businessBotFooter:
             return AyuCustomizationSection.businessBot.rawValue
@@ -1136,6 +1130,7 @@ private enum AyuCustomizationEntry: ItemListNodeEntry {
         case .hideAllChatsFolder: return 12
         case .chatsFooter: return 13
         case .hideStoriesBar: return 99
+        case .chatSnow: return 144
         case .hideGiftButton: return 100
         case .hideGreetingSticker: return 116
         case .hidePremiumBadges: return 101
@@ -1247,6 +1242,7 @@ private enum AyuCustomizationEntry: ItemListNodeEntry {
         case .inputToolbar: return (12, 17)
         case .inputToolbarButtons: return (12, 18)
         case .inputTranslateTemplates: return (12, 19)
+        case .chatSnow: return (12, 20)
         // Right after the chats section (chatsFooter = 13).
         case .businessBotHeader: return (13, 1)
         case .businessBotPinned: return (13, 2)
@@ -1390,6 +1386,10 @@ private enum AyuCustomizationEntry: ItemListNodeEntry {
             })
         case .settingsIconsFooter:
             return ItemListTextItem(presentationData: presentationData, text: .plain("Как тонированные иконки iOS: все иконки в настройках Telegram и Shadow получают один цвет фона и один цвет значка. Например, тёмно-серый фон и белый значок. Иконки мини-приложений не меняются."), sectionId: self.section)
+        case let .chatSnow(value):
+            return ItemListSwitchItem(presentationData: presentationData, title: "Снег в чатах", text: "Снег приостанавливается, когда iPhone или Telegram экономит заряд.", value: value, sectionId: self.section, style: .blocks, updated: { value in
+                arguments.updateSetting { $0.chatSnow = value }
+            })
         case let .hideStoriesBar(value):
             return ItemListSwitchItem(presentationData: presentationData, title: "Скрыть истории", value: value, sectionId: self.section, style: .blocks, updated: { value in
                 arguments.updateSetting { $0.hideStoriesBar = value }
@@ -1697,6 +1697,7 @@ private func ayuCustomizationEntries(settings: AyuGramSettings, chatVoiceSpeedCo
         entries.append(.inputToolbarButtons(ShadowInputToolbar.parseButtons(settings.inputToolbarButtons).count))
     }
     entries.append(.inputTranslateTemplates(ShadowInputTranslation.parseTemplates(settings.inputTranslateTemplates).count))
+    entries.append(.chatSnow(settings.chatSnow))
     entries.append(.chatsFooter)
 
     entries.append(.businessBotHeader)

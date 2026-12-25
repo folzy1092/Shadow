@@ -117,9 +117,10 @@ struct DocumentTests {
         check(prankSend.settings["paperclipPrankSendSeconds"] == .integer(0), "Prank sending seconds are portable (0 skips the phase)")
         expectFailure("Prank sending seconds out of range") { _ = try ShadowSettingsDocument(settings: ["paperclipPrankSendSeconds": .integer(61)]) }
         expectFailure("Unsupported silent send minute") { _ = try ShadowSettingsDocument(settings: ["silentSendTo": .integer(1440)]) }
-        let feed = try ShadowSettingsDocument.decode(ShadowSettingsDocument(settings: ["feedEnabled": .bool(true), "feedPosition": .integer(2), "feedAutoplay": .bool(false)]).encoded())
-        check(feed.settings["feedEnabled"] == .bool(true) && feed.settings["feedPosition"] == .integer(2) && feed.settings["feedAutoplay"] == .bool(false), "Feed settings are portable")
-        expectFailure("Unsupported feed position") { _ = try ShadowSettingsDocument(settings: ["feedPosition": .integer(4)]) }
+        let snow = try ShadowSettingsDocument.decode(ShadowSettingsDocument(settings: ["chatSnow": .bool(true)]).encoded())
+        check(snow.settings["chatSnow"] == .bool(true), "Snow setting is portable")
+        let legacy = try ShadowSettingsDocument.decode(fixture(#"{"feedEnabled":true,"feedPosition":2,"ghostMode":true}"#))
+        check(legacy.settings == ["ghostMode": .bool(true)], "Retired feed keys are ignored without enabling snow")
         expectFailure("Unsupported reply timecode mode") { _ = try ShadowSettingsDocument(settings: ["replyTimecodeMode": .integer(2)]) }
         let ghostPolicy = try ShadowSettingsDocument(settings: ["ghostAccountMode": .integer(3)])
         let restoredGhostPolicy = try ShadowSettingsDocument.decode(ghostPolicy.encoded())
@@ -150,6 +151,31 @@ struct DocumentTests {
         expectFailure("Screenshot ARGB below Int32") {
             _ = try ShadowSettingsDocument(settings: ["screenshotCustomColorARGB": .integer(Int64(Int32.min) - 1)])
         }
+
+        // A folder called Inbox elsewhere is not iOS's Documents/Inbox.
+        let manager = FileManager.default
+        let scratch = manager.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let inbox = scratch.appendingPathComponent("Inbox", isDirectory: true)
+        try manager.createDirectory(at: inbox, withIntermediateDirectories: true)
+        defer { try? manager.removeItem(at: scratch) }
+        let source = inbox.appendingPathComponent(ShadowSettingsFile.exportFileName)
+        try encoded.write(to: source)
+        guard let copy = ShadowSettingsFile.takeIncoming(source) else {
+            preconditionFailure("A regular settings file must be staged")
+        }
+        check((try? Data(contentsOf: copy)) == encoded, "Staging preserves file contents")
+        ShadowSettingsFile.discard(copy)
+        check(!manager.fileExists(atPath: copy.deletingLastPathComponent().path), "Staging directory removed")
+        ShadowSettingsFile.discard(source)
+        check((try? Data(contentsOf: source)) == encoded, "The original is never discarded")
+        let folder = scratch.appendingPathComponent("folder.shadow-settings", isDirectory: true)
+        try manager.createDirectory(at: folder, withIntermediateDirectories: true)
+        check(ShadowSettingsFile.takeIncoming(folder) == nil, "Directories cannot be imported as settings")
+        check(manager.fileExists(atPath: folder.path), "Rejected folder preserved")
+        let large = scratch.appendingPathComponent("large.shadow-settings")
+        try Data(repeating: 32, count: ShadowSettingsDocument.maximumBytes + 1).write(to: large)
+        check(ShadowSettingsFile.takeIncoming(large) == nil, "Oversized files are rejected before copying")
+        check(manager.fileExists(atPath: large.path), "Rejected file preserved")
 
         print("Shadow settings document: \(count) checks passed")
     }

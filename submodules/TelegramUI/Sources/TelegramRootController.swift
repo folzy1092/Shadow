@@ -96,12 +96,6 @@ public final class TelegramRootController: NavigationController, TelegramRootCon
     private var storyUploadEventsDisposable: Disposable?
     // Only this root's account may project settings into the visible UI.
     private var ayuSettingsDisposable: Disposable?
-    // Shadow: «Лента» (beta) tab and the state its place was built for.
-    private var shadowFeedController: ShadowFeedController?
-    private var shadowFeedLayout: (enabled: Bool, position: Int32)?
-    private var shadowShowCallsTab = true
-    private var shadowShowNewsTab = false
-    private var shadowFeedDisposable: Disposable?
 
     override public var minimizedContainer: MinimizedContainer? {
         didSet {
@@ -282,16 +276,6 @@ public final class TelegramRootController: NavigationController, TelegramRootCon
         }
         controllers.append(accountSettingsController)
 
-        // Shadow: the feed tab, at the place chosen in its settings.
-        self.shadowShowCallsTab = showCallsTab
-        self.shadowShowNewsTab = showNewsTab
-        let feedSettings = currentAyuGramSettings(accountId: self.context.account.id)
-        self.shadowFeedLayout = (feedSettings.feedEnabled, feedSettings.feedPosition)
-        if feedSettings.feedEnabled {
-            let feedController = ShadowFeedController(context: self.context)
-            self.shadowFeedController = feedController
-            shadowInsertFeed(feedController, into: &controllers, position: feedSettings.feedPosition)
-        }
         let initialIndex: Int
         if restoreSettignsController != nil {
             initialIndex = controllers.firstIndex(where: { $0 === accountSettingsController }) ?? (controllers.count - 1)
@@ -327,30 +311,28 @@ public final class TelegramRootController: NavigationController, TelegramRootCon
             }
             (self.rootTabController as? TabBarControllerImpl)?.updateLayout(transition: transition)
         })
-        self.shadowObserveFeedSettings()
     }
         
     public func updateRootControllers(showCallsTab: Bool, showNewsTab: Bool) {
-        guard let rootTabController = self.rootTabController as? TabBarControllerImpl else {
+        guard let rootTabController = self.rootTabController as? TabBarControllerImpl,
+              let chatListController = self.chatListController,
+              let accountSettingsController = self.accountSettingsController else {
             return
         }
         var controllers: [ViewController] = []
-        if !showNewsTab {
-            controllers.append(self.contactsController!)
+        if !showNewsTab || self.newsController == nil {
+            if let contactsController = self.contactsController {
+                controllers.append(contactsController)
+            }
         }
-        if showCallsTab {
-            controllers.append(self.callListController!)
+        if showCallsTab, let callListController = self.callListController {
+            controllers.append(callListController)
         }
         if showNewsTab, let newsController = self.newsController {
             controllers.append(newsController)
         }
-        controllers.append(self.chatListController!)
-        controllers.append(self.accountSettingsController!)
-        self.shadowShowCallsTab = showCallsTab
-        self.shadowShowNewsTab = showNewsTab
-        if let feedController = self.shadowFeedController {
-            shadowInsertFeed(feedController, into: &controllers, position: currentAyuGramSettings(accountId: self.context.account.id).feedPosition)
-        }
+        controllers.append(chatListController)
+        controllers.append(accountSettingsController)
 
         // A removed selected tab would otherwise fall back to index 0 (Contacts): select Chats instead.
         var selectedIndex: Int?
@@ -358,37 +340,6 @@ public final class TelegramRootController: NavigationController, TelegramRootCon
             selectedIndex = controllers.firstIndex(where: { $0 === self.chatListController })
         }
         rootTabController.setControllers(controllers, selectedIndex: selectedIndex)
-    }
-
-    // Shadow: the feed tab follows its switch and position. A stream of its own:
-    // the visual-settings stream above must only relayout the bar, never
-    // rebuild the tabs (that switched the selected tab).
-    private func shadowObserveFeedSettings() {
-        self.shadowFeedDisposable?.dispose()
-        self.shadowFeedDisposable = (ayuGramSettings(postbox: self.context.account.postbox)
-        |> map { settings -> [Int32] in
-            return [settings.feedEnabled ? 1 : 0, settings.feedPosition]
-        }
-        |> distinctUntilChanged
-        |> deliverOnMainQueue).start(next: { [weak self] values in
-            guard let self, values.count == 2 else {
-                return
-            }
-            let enabled = values[0] != 0
-            let position = values[1]
-            if let layout = self.shadowFeedLayout, layout.enabled == enabled && layout.position == position {
-                return
-            }
-            self.shadowFeedLayout = (enabled, position)
-            if enabled {
-                if self.shadowFeedController == nil {
-                    self.shadowFeedController = ShadowFeedController(context: self.context)
-                }
-            } else {
-                self.shadowFeedController = nil
-            }
-            self.updateRootControllers(showCallsTab: self.shadowShowCallsTab, showNewsTab: self.shadowShowNewsTab)
-        })
     }
     
     // Called by applicationDidBecomeActive. Profile headers subscribe to their
@@ -1109,13 +1060,3 @@ extension MediaEditorScreenImpl.Result: @retroactive MediaEditorScreenResult {
     }
 }
 #endif
-
-// Shadow: puts the feed tab at its place (ShadowFeed.Position) among the others.
-private func shadowInsertFeed(_ feedController: ViewController, into controllers: inout [ViewController], position: Int32) {
-    let place = ShadowFeed.Position.normalized(position)
-    // «Отдельной кнопкой»: TabBarControllerNode draws this tab as a round
-    // button left of the others (TabBarControllerNode.leadingItemIdentifier).
-    feedController.tabBarItem.accessibilityIdentifier = place == .leading ? "shadow.tab.leading" : nil
-    let index = place.index(otherTabs: controllers.count)
-    controllers.insert(feedController, at: max(0, min(controllers.count, index)))
-}

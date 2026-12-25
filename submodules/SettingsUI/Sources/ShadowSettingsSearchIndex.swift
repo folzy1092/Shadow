@@ -1,7 +1,7 @@
 import Foundation
 
 enum ShadowSettingsSearchDestination: Int32 {
-    case customization, spy, ghost, misc, backup, filters, pushDiagnostics, quickReplies, chatLocks, secondSpace, emergency, autoUpdate, chatStats, feed
+    case customization, spy, ghost, misc, backup, filters, pushDiagnostics, quickReplies, chatLocks, secondSpace, emergency, autoUpdate, chatStats
 
     var title: String {
         switch self {
@@ -18,7 +18,6 @@ enum ShadowSettingsSearchDestination: Int32 {
         case .emergency: return "Экстренная защита"
         case .autoUpdate: return "Автообновление"
         case .chatStats: return "Итоги чатов"
-        case .feed: return "Лента"
         }
     }
 }
@@ -116,13 +115,6 @@ enum ShadowSettingsSearchIndex {
         ShadowSettingsSearchItem(destination: .misc, entryId: 1, title: "Подменить ID", description: "Визуальная подмена ID в профиле", keywords: "spoof profile id"),
         ShadowSettingsSearchItem(destination: .misc, entryId: 3, title: "Подменить DC", description: "Визуальная подмена дата-центра", keywords: "spoof dc data center"),
         ShadowSettingsSearchItem(destination: .misc, entryId: 5, title: "Подменить номер", description: "Визуальная подмена телефона", keywords: "spoof phone number"),
-        ShadowSettingsSearchItem(destination: .feed, entryId: 1, title: "Лента (бета)", description: "Вкладка с постами всех каналов одной лентой, новые сверху, без рекламы", keywords: "лента feed посты каналы твиттер вкладка бета новости"),
-        ShadowSettingsSearchItem(destination: .feed, entryId: 3, title: "Где кнопка ленты", description: "Левее контактов, между чатами и профилем или правее профиля", keywords: "лента кнопка вкладка положение место"),
-        ShadowSettingsSearchItem(destination: .feed, entryId: 7, title: "Автозапуск видео в ленте", description: "Видео без звука запускается, когда секунду стоит в середине экрана", keywords: "лента видео автозапуск autoplay"),
-        ShadowSettingsSearchItem(destination: .feed, entryId: 8, title: "Папки Telegram в ленте", description: "Ваши папки как вкладки над лентой", keywords: "лента папки вкладки чипы folders"),
-        ShadowSettingsSearchItem(destination: .feed, entryId: 9, title: "Каналы без звука в ленте", description: "Посты каналов с выключенными уведомлениями", keywords: "лента без звука muted каналы"),
-        ShadowSettingsSearchItem(destination: .feed, entryId: 10, title: "Каналы из архива в ленте", description: "Посты архивированных каналов", keywords: "лента архив archive каналы"),
-        ShadowSettingsSearchItem(destination: .feed, entryId: 11, title: "Лента отмечает прочитанным", description: "Пролистали пост в ленте — в канале он прочитан", keywords: "лента прочитано read отметка"),
         ShadowSettingsSearchItem(destination: .chatStats, entryId: 2, title: "Итоги: считать удалённые", description: "Учитывать в итогах чатов сообщения, сохранённые анти-удалением", keywords: "итоги удалённые удаленки deleted статистика"),
         ShadowSettingsSearchItem(destination: .chatStats, entryId: 1, title: "Итоги: напоминать раз в месяц", description: "Уведомление 1-го числа: пора посчитать итоги месяца", keywords: "итоги напоминание уведомление месяц reminder"),
         ShadowSettingsSearchItem(destination: .chatStats, entryId: 0, title: "Итоги чатов", description: "Статистика переписки за неделю, месяц, год или всё время: кто больше пишет, сравнение с прошлым периодом, обычный день, рекорды, кто кого ждёт, настроение по эмодзи, слова только одного из вас, кто кому отвечает в группе, две недели на одном графике, просмотр историей и картинка", keywords: "итоги статистика stats wrapped переписка сравнение чат кто больше пишет сообщения голосовые рекорды настроение история слайды ждёт отвечает"),
@@ -132,6 +124,7 @@ enum ShadowSettingsSearchIndex {
         ShadowSettingsSearchItem(destination: .backup, entryId: 1, title: "Импортировать настройки", description: "Применить файл к текущему аккаунту", keywords: "import settings json"),
         ShadowSettingsSearchItem(destination: .backup, entryId: 2, title: "Отменить последний импорт", description: "Вернуть настройки перед импортом", keywords: "undo restore backup"),
         ShadowSettingsSearchItem(destination: .customization, entryId: 99, title: "Скрыть истории", description: "Убрать ленту историй над списком чатов", keywords: "stories истории сторис лента hide"),
+        ShadowSettingsSearchItem(destination: .customization, entryId: 144, title: "Снег в чатах", description: "Снег на фоне чата с паузой при энергосбережении", keywords: "снег снежинки зима анимация обои энергосбережение snow"),
         ShadowSettingsSearchItem(destination: .customization, entryId: 100, title: "Скрыть кнопку подарка", description: "Убрать кнопку подарка из поля ввода", keywords: "gift подарок кнопка ввод"),
         ShadowSettingsSearchItem(destination: .customization, entryId: 101, title: "Скрыть значки Premium у имён", description: "Звёздочка и эмодзи-статус рядом с именем", keywords: "premium премиум звезда статус emoji status badge"),
         ShadowSettingsSearchItem(destination: .customization, entryId: 102, title: "Скрыть рекламу в каналах", description: "Не загружать спонсорские сообщения", keywords: "ads реклама sponsored спонсор"),
