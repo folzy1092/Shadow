@@ -17,6 +17,7 @@ struct SearchTests {
         precondition(finds("нижняя компактная", .customization, 17))
         precondition(finds("снег", .customization, 144))
         precondition(finds("snow", .customization, 144))
+        precondition(finds("интенсивность снега", .customization, 145))
         precondition(finds("export", .backup, 0))
         precondition(finds("импортировать", .backup, 1))
         precondition(ShadowSettingsSearchIndex.search("неттакогопункта123").isEmpty)

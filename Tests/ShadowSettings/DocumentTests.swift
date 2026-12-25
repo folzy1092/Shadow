@@ -117,8 +117,10 @@ struct DocumentTests {
         check(prankSend.settings["paperclipPrankSendSeconds"] == .integer(0), "Prank sending seconds are portable (0 skips the phase)")
         expectFailure("Prank sending seconds out of range") { _ = try ShadowSettingsDocument(settings: ["paperclipPrankSendSeconds": .integer(61)]) }
         expectFailure("Unsupported silent send minute") { _ = try ShadowSettingsDocument(settings: ["silentSendTo": .integer(1440)]) }
-        let snow = try ShadowSettingsDocument.decode(ShadowSettingsDocument(settings: ["chatSnow": .bool(true)]).encoded())
+        let snow = try ShadowSettingsDocument.decode(ShadowSettingsDocument(settings: ["chatSnow": .bool(true), "chatSnowIntensity": .integer(2)]).encoded())
         check(snow.settings["chatSnow"] == .bool(true), "Snow setting is portable")
+        check(snow.settings["chatSnowIntensity"] == .integer(2), "Snow intensity is portable")
+        expectFailure("Unsupported snow intensity") { _ = try ShadowSettingsDocument(settings: ["chatSnowIntensity": .integer(3)]) }
         let legacy = try ShadowSettingsDocument.decode(fixture(#"{"feedEnabled":true,"feedPosition":2,"ghostMode":true}"#))
         check(legacy.settings == ["ghostMode": .bool(true)], "Retired feed keys are ignored without enabling snow")
         expectFailure("Unsupported reply timecode mode") { _ = try ShadowSettingsDocument(settings: ["replyTimecodeMode": .integer(2)]) }

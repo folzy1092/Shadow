@@ -238,6 +238,8 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
     private var shadowDeviceAccessGate: ShadowDeviceAccessGate?
     private var shadowAdminLoggedIn = false
     private let shadowAdminAccountsDisposable = MetaDisposable()
+    private let shadowSnowDisposable = MetaDisposable()
+    private var shadowSnowView: ShadowSnowView?
     private var memoryUsageOverlayView: UILabel?
     
     private let crashReportPromptDisposable = MetaDisposable()
@@ -1550,6 +1552,8 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
                 contextValue.context.account.shouldKeepBackgroundDownloadConnections.set(.single(false))
             }
             self.crashReportPromptDisposable.set(nil)
+            self.shadowSnowDisposable.set(nil)
+            self.updateShadowSnow(intensity: nil)
             self.contextValue = context
             if let context = context {
                 setupLegacyComponents(context: context.context)
@@ -1566,6 +1570,7 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
 
                     self.mainWindow.debugAction = nil
                     self.mainWindow.viewController = context.rootController
+                    self.observeShadowSnow(context: context.context)
                     
                     #if DEBUG
                     if firstTime {
@@ -1936,6 +1941,41 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
         return true
     }
     
+    private func observeShadowSnow(context: AccountContext) {
+        let intensity = ayuGramSettings(postbox: context.account.postbox)
+        |> map { settings -> ShadowSnowIntensity? in
+            return settings.chatSnow ? (ShadowSnowIntensity(rawValue: settings.chatSnowIntensity) ?? .normal) : nil
+        }
+        |> distinctUntilChanged
+        let energySaving = context.sharedContext.automaticMediaDownloadSettings
+        |> mapToSignal { automaticEnergyUsageShouldBeOn(settings: $0) }
+        |> distinctUntilChanged
+        self.shadowSnowDisposable.set((combineLatest(intensity, self.isActivePromise.get(), context.sharedContext.appLockContext.isPasscodeLocked, energySaving)
+        |> map { intensity, active, locked, energySaving in
+            return active && !locked && !energySaving ? intensity : nil
+        }
+        |> distinctUntilChanged
+        |> deliverOnMainQueue).start(next: { [weak self] intensity in
+            self?.updateShadowSnow(intensity: intensity)
+        }))
+    }
+
+    private func updateShadowSnow(intensity: ShadowSnowIntensity?) {
+        guard let intensity, let window = self.window else {
+            self.shadowSnowView?.removeFromSuperview()
+            self.shadowSnowView = nil
+            return
+        }
+
+        if let view = self.shadowSnowView {
+            view.intensity = intensity
+        } else {
+            let view = ShadowSnowView(frame: window.bounds, intensity: intensity)
+            window.addSubview(view)
+            self.shadowSnowView = view
+        }
+    }
+
     func application(_ application: UIApplication, configurationForConnecting connectingSceneSession: UISceneSession, options: UIScene.ConnectionOptions) -> UISceneConfiguration {
         let configuration = UISceneConfiguration(name: "Default Configuration", sessionRole: connectingSceneSession.role)
         // Only the application-role scene owns the app's window and drives app-wide life-cycle

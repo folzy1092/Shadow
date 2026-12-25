@@ -130,6 +130,7 @@ public struct AyuGramSettings: Codable, Equatable {
     // Shadow: «Общаемся N дней подряд» in private chat profiles (ShadowChatStreak.swift).
     public var showChatStreak: Bool = true
     public var chatSnow: Bool = false
+    public var chatSnowIntensity: Int32 = ShadowSnowIntensity.normal.rawValue
     // Shadow: «Итоги чатов» count messages kept after deletion (1.9.3).
     public var chatStatsCountDeleted: Bool = true
     // Pin more chats than the server limit. Extra pins live on this device only.
@@ -844,6 +845,8 @@ public struct AyuGramSettings: Codable, Equatable {
         self.adHideCompletely = ((try container.decodeIfPresent(Int32.self, forKey: "adHideCompletely")) ?? 1) != 0
         self.showChatStreak = ((try container.decodeIfPresent(Int32.self, forKey: "showChatStreak")) ?? 1) != 0
         self.chatSnow = ((try container.decodeIfPresent(Int32.self, forKey: "chatSnow")) ?? 0) != 0
+        let snowIntensity = try container.decodeIfPresent(Int32.self, forKey: "chatSnowIntensity") ?? ShadowSnowIntensity.normal.rawValue
+        self.chatSnowIntensity = (ShadowSnowIntensity(rawValue: snowIntensity) ?? .normal).rawValue
         self.chatStatsCountDeleted = ((try container.decodeIfPresent(Int32.self, forKey: "chatStatsCountDeleted")) ?? 1) != 0
         self.unlimitedPinnedChats = ((try container.decodeIfPresent(Int32.self, forKey: "unlimitedPinnedChats")) ?? 1) != 0
         self.localVoiceTranscription = ((try container.decodeIfPresent(Int32.self, forKey: "localVoiceTranscription")) ?? 1) != 0
@@ -986,6 +989,7 @@ public struct AyuGramSettings: Codable, Equatable {
         try container.encode((self.adHideCompletely ? 1 : 0) as Int32, forKey: "adHideCompletely")
         try container.encode((self.showChatStreak ? 1 : 0) as Int32, forKey: "showChatStreak")
         try container.encode((self.chatSnow ? 1 : 0) as Int32, forKey: "chatSnow")
+        try container.encode(self.chatSnowIntensity, forKey: "chatSnowIntensity")
         try container.encode((self.chatStatsCountDeleted ? 1 : 0) as Int32, forKey: "chatStatsCountDeleted")
         try container.encode((self.unlimitedPinnedChats ? 1 : 0) as Int32, forKey: "unlimitedPinnedChats")
         try container.encode((self.localVoiceTranscription ? 1 : 0) as Int32, forKey: "localVoiceTranscription")

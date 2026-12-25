@@ -65,6 +65,10 @@ struct SettingLinksTests {
         check(ShadowSettingLinks.resolve("shadow://customization/bottom-bar-hiding?value=3")?.1 == .value(3), "Bottom bar hiding choice")
         check(ShadowSettingLinks.resolve("shadow://customization/header-buttons")?.0.key == nil, "Open-only setting")
         check(ShadowSettingLinks.resolve("shadow://customization/voice-time-player?on")?.1 == .on, "Player time toggle")
+        check(ShadowSettingLinks.resolve("shadow://customization/chat-snow?on")?.1 == .on, "Existing snow link still enables snow")
+        let snowIntensity = ShadowSettingLinks.resolve("shadow://customization/snow-intensity?value=2")
+        check(snowIntensity?.0.key == "chatSnowIntensity" && snowIntensity?.1 == .value(2), "Snow intensity choice")
+        check(ShadowSettingLinks.resolve("shadow://customization/snow-intensity?value=3")?.1 == .open, "Unsupported snow intensity only opens settings")
 
         check(ShadowSettingLinks.groupTarget(currentValues: [true, true]) == false, "All on → off")
         check(ShadowSettingLinks.groupTarget(currentValues: [true, false]) == true, "Mixed → on")

@@ -32,6 +32,7 @@ extension ShadowSettingsTransfer {
         "businessBotPinnedLayout": \.businessBotPinnedLayout,
         "silentSendMode": \.silentSendMode,
         "mediaSendQuality": \.mediaSendQuality,
+        "chatSnowIntensity": \.chatSnowIntensity,
         "editHistoryRetention": \.editHistoryRetention,
         "activityOnlineDuration": \.activityOnlineDuration
     ]

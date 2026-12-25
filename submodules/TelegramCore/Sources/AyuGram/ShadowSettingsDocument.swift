@@ -53,7 +53,7 @@ public struct ShadowSettingsDocument: Codable, Equatable {
     public static let integerKeys: Set<String> = [
         "mediaAutoCleanInterval", "attachmentSizeLimit", "editHistoryRetention", "bottomBarScrollMode", "ghostAccountMode",
         "screenshotBackground", "screenshotCustomColorARGB",
-        "settingsIconBackgroundColor", "settingsIconGlyphColor", "voiceTimeFormat", "replyTimecodeMode", "businessBotPinnedLayout", "paperclipPrankSeconds", "paperclipPrankSendSeconds", "silentSendMode", "silentSendFrom", "silentSendTo", "mediaSendQuality", "activityOnlineDuration"
+        "settingsIconBackgroundColor", "settingsIconGlyphColor", "voiceTimeFormat", "replyTimecodeMode", "businessBotPinnedLayout", "paperclipPrankSeconds", "paperclipPrankSendSeconds", "silentSendMode", "silentSendFrom", "silentSendTo", "mediaSendQuality", "activityOnlineDuration", "chatSnowIntensity"
     ]
     private static let ageIntervals: Set<Int64> = [0, 86400, 259200, 604800, 1209600, 2592000, 7776000, 15552000, 31536000]
     private static let sizeLimits: Set<Int64> = [0, 314572800, 1073741824, 2147483648, 5368709120, 6442450944, 12884901888]
@@ -139,6 +139,7 @@ public struct ShadowSettingsDocument: Codable, Equatable {
             case let .integer(number) where (key == "silentSendFrom" || key == "silentSendTo") && (0...1439).contains(number): break
             // ShadowMediaSendQuality: stock, always HD, as files.
             case let .integer(number) where key == "mediaSendQuality" && (0...2).contains(number): break
+            case let .integer(number) where key == "chatSnowIntensity" && ShadowSnowIntensity(rawValue: Int32(clamping: number)) != nil: break
             // ShadowGhostAccountMode raw values: manual, alwaysOn, alwaysOff, followPrevious.
             case let .integer(number) where key == "ghostAccountMode" && (0...3).contains(number): break
             // Keep raw 3 valid for backward-compatible imports: old format used 3 for black.

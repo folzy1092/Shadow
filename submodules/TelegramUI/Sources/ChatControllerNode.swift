@@ -196,137 +196,6 @@ private final class PendingSwitchToChatLocation {
     }
 }
 
-private final class ShadowChatSnowView: UIView {
-    private var emitter: CAEmitterLayer?
-    private var observers: [NSObjectProtocol] = []
-    private var active = false
-    var activationThreshold: Int32 {
-        didSet {
-            if self.activationThreshold != oldValue {
-                self.updateEmitter()
-            }
-        }
-    }
-
-    init(frame: CGRect, activationThreshold: Int32) {
-        self.activationThreshold = activationThreshold
-        super.init(frame: frame)
-        self.isUserInteractionEnabled = false
-        self.accessibilityElementsHidden = true
-        self.clipsToBounds = true
-        self.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-    }
-
-    required init?(coder: NSCoder) {
-        return nil
-    }
-
-    deinit {
-        self.stopObserving()
-    }
-
-    private func stopObserving() {
-        for observer in self.observers {
-            NotificationCenter.default.removeObserver(observer)
-        }
-        self.observers.removeAll()
-    }
-
-    override func didMoveToWindow() {
-        super.didMoveToWindow()
-        self.stopObserving()
-        if self.window != nil {
-            self.active = UIApplication.shared.applicationState == .active
-            let notifications: [Notification.Name] = [
-                UIApplication.willResignActiveNotification,
-                UIApplication.didBecomeActiveNotification,
-                UIAccessibility.reduceMotionStatusDidChangeNotification,
-                .NSProcessInfoPowerStateDidChange,
-                UIDevice.batteryLevelDidChangeNotification
-            ]
-            for name in notifications {
-                self.observers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-                    guard let self else {
-                        return
-                    }
-                    if name == UIApplication.willResignActiveNotification {
-                        self.active = false
-                    } else if name == UIApplication.didBecomeActiveNotification {
-                        self.active = true
-                    }
-                    self.updateEmitter()
-                })
-            }
-        }
-        self.updateEmitter()
-    }
-
-    override func layoutSubviews() {
-        super.layoutSubviews()
-        self.updateEmitter()
-    }
-
-    private func updateEmitter() {
-        // Removing the layer also stops particles already in flight. The user's switch stays on.
-        guard self.window != nil, self.active, !self.bounds.isEmpty,
-              !UIAccessibility.isReduceMotionEnabled, !ProcessInfo.processInfo.isLowPowerModeEnabled,
-              !automaticEnergyUsageShouldBeOn(activationThreshold: self.activationThreshold, batteryLevel: UIDevice.current.batteryLevel) else {
-            self.emitter?.removeFromSuperlayer()
-            self.emitter = nil
-            return
-        }
-
-        let emitter: CAEmitterLayer
-        if let current = self.emitter {
-            emitter = current
-        } else {
-            emitter = CAEmitterLayer()
-            emitter.emitterShape = .line
-            let cell = CAEmitterCell()
-            cell.contents = Self.snowflake.cgImage
-            cell.contentsScale = Self.snowflake.scale
-            cell.birthRate = 5
-            cell.lifetime = 32
-            cell.velocity = 38
-            cell.velocityRange = 10
-            cell.emissionLongitude = .pi / 2
-            cell.emissionRange = .pi / 12
-            cell.spinRange = 0.6
-            cell.scale = 0.8
-            cell.scaleRange = 0.3
-            cell.color = UIColor.white.withAlphaComponent(0.65).cgColor
-            emitter.emitterCells = [cell]
-            // Start with flakes already in view below the navigation bar.
-            emitter.beginTime = self.layer.convertTime(CACurrentMediaTime(), from: nil) - 12.0
-            self.layer.addSublayer(emitter)
-            self.emitter = emitter
-        }
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        emitter.frame = self.bounds
-        emitter.emitterPosition = CGPoint(x: self.bounds.midX, y: -8)
-        emitter.emitterSize = CGSize(width: self.bounds.width + 80, height: 0)
-        CATransaction.commit()
-    }
-
-    private static let snowflake = UIGraphicsImageRenderer(size: CGSize(width: 14, height: 14)).image { context in
-        let canvas = context.cgContext
-        canvas.translateBy(x: 7, y: 7)
-        canvas.setStrokeColor(UIColor.white.cgColor)
-        canvas.setLineWidth(1.2)
-        canvas.setLineCap(.round)
-        for _ in 0 ..< 6 {
-            canvas.move(to: .zero)
-            canvas.addLine(to: CGPoint(x: 0, y: 6))
-            canvas.move(to: CGPoint(x: -1.5, y: 5))
-            canvas.addLine(to: CGPoint(x: 0, y: 3.5))
-            canvas.addLine(to: CGPoint(x: 1.5, y: 5))
-            canvas.strokePath()
-            canvas.rotate(by: .pi / 3)
-        }
-    }
-}
-
 class ChatControllerNode: ASDisplayNode, ASScrollViewDelegate {
     let context: AccountContext
     private(set) var chatLocation: ChatLocation
@@ -369,8 +238,6 @@ class ChatControllerNode: ASDisplayNode, ASScrollViewDelegate {
     /// False for a wallpaper its host owns (`ChatExternalWallpaper`, a profile's chat tabs): the chat only reads it
     /// (bubble and service backgrounds, content stats) and never inserts, lays out, retints, fades or animates it.
     private let ownsBackgroundNode: Bool
-    private var shadowSnowView: ShadowChatSnowView?
-    private var shadowSnowDisposable: Disposable?
     var historyNode: ChatHistoryListNodeImpl
     var blurredHistoryNode: ASImageNode?
     let historyNodeContainer: HistoryNodeContainer
@@ -1487,7 +1354,6 @@ class ChatControllerNode: ASDisplayNode, ASScrollViewDelegate {
     
     deinit {
         self.companionSettingsDisposable?.dispose()
-        self.shadowSnowDisposable?.dispose()
         self.interactiveEmojisDisposable?.dispose()
         self.openStickersDisposable?.dispose()
         self.displayVideoUnmuteTipDisposable?.dispose()
@@ -1496,38 +1362,6 @@ class ChatControllerNode: ASDisplayNode, ASScrollViewDelegate {
         self.loadMoreSearchResultsDisposable?.dispose()
     }
     
-    func setShadowSnowVisible(_ visible: Bool) {
-        guard self.ownsBackgroundNode else {
-            return
-        }
-        if !visible {
-            self.shadowSnowDisposable?.dispose()
-            self.shadowSnowDisposable = nil
-            self.shadowSnowView?.removeFromSuperview()
-            self.shadowSnowView = nil
-            return
-        }
-        guard self.shadowSnowDisposable == nil else {
-            return
-        }
-        self.shadowSnowDisposable = (ayuGramSettings(postbox: self.context.account.postbox)
-        |> map { $0.chatSnow }
-        |> distinctUntilChanged
-        |> deliverOnMainQueue).start(next: { [weak self] enabled in
-            guard let self else {
-                return
-            }
-            if enabled {
-                let view = ShadowChatSnowView(frame: self.backgroundNode.bounds, activationThreshold: self.automaticMediaDownloadSettings.energyUsageSettings.activationThreshold)
-                self.backgroundNode.view.addSubview(view)
-                self.shadowSnowView = view
-            } else {
-                self.shadowSnowView?.removeFromSuperview()
-                self.shadowSnowView = nil
-            }
-        })
-    }
-
     override func didLoad() {
         super.didLoad()
         
@@ -4637,7 +4471,6 @@ class ChatControllerNode: ASDisplayNode, ASScrollViewDelegate {
     
     func updateAutomaticMediaDownloadSettings(_ settings: MediaAutoDownloadSettings) {
         self.automaticMediaDownloadSettings = settings
-        self.shadowSnowView?.activationThreshold = settings.energyUsageSettings.activationThreshold
         self.historyNode.forEachItemNode { itemNode in
             if let itemNode = itemNode as? ChatMessageItemView {
                 itemNode.updateAutomaticMediaDownloadSettings()

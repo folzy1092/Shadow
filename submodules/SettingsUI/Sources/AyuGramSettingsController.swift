@@ -823,6 +823,7 @@ private final class AyuCustomizationArguments {
     var editPaperclipPrankSeconds: () -> Void = {}
     var editPaperclipPrankSendSeconds: () -> Void = {}
     var selectMediaSendQuality: () -> Void = {}
+    var selectSnowIntensity: () -> Void = {}
     var updateSetting: (@escaping (inout AyuGramSettings) -> Void) -> Void = { _ in }
     // true: background color, false: glyph color.
     var pickSettingsIconColor: (Bool) -> Void = { _ in }
@@ -987,6 +988,7 @@ private enum AyuCustomizationEntry: ItemListNodeEntry {
     case hideAllChatsFolder(Bool)
     case hideStoriesBar(Bool)
     case chatSnow(Bool)
+    case snowIntensity(ShadowSnowIntensity)
     case hideGiftButton(Bool)
     case hideGreetingSticker(Bool)
     case hidePremiumBadges(Bool)
@@ -1083,7 +1085,7 @@ private enum AyuCustomizationEntry: ItemListNodeEntry {
         case .appearanceHeader, .showMessageSeconds, .editedIndicatorAsPencil, .editedIndicatorText, .deletedIndicatorText, .regularEmojiFirst, .doubleTapToEdit, .showExactLastSeen, .showExactLastSeenSeconds, .wideChannelPosts, .showExactViewCounts, .showForwardCount, .appearanceFooter:
             return AyuCustomizationSection.appearance.rawValue
         case .headerButtons: return AyuCustomizationSection.chats.rawValue
-        case .chatsHeader, .hideAllChatsFolder, .hideStoriesBar, .hideGiftButton, .hideGreetingSticker, .hidePremiumBadges, .hideSponsoredMessages, .unlimitedPinnedChats, .unlimitedFavorites, .localChatTranslation, .paperclipMenu, .paperclipActions, .paperclipPrankImitation, .paperclipPrankSeconds, .paperclipPrankSendSeconds, .inputToolbar, .inputToolbarButtons, .inputTranslateTemplates, .chatSnow, .compactChatList, .chatBanners, .chatBannersList, .chatsFooter:
+        case .chatsHeader, .hideAllChatsFolder, .hideStoriesBar, .hideGiftButton, .hideGreetingSticker, .hidePremiumBadges, .hideSponsoredMessages, .unlimitedPinnedChats, .unlimitedFavorites, .localChatTranslation, .paperclipMenu, .paperclipActions, .paperclipPrankImitation, .paperclipPrankSeconds, .paperclipPrankSendSeconds, .inputToolbar, .inputToolbarButtons, .inputTranslateTemplates, .chatSnow, .snowIntensity, .compactChatList, .chatBanners, .chatBannersList, .chatsFooter:
             return AyuCustomizationSection.chats.rawValue
         case .businessBotHeader, .businessBotPinned, .businessBotPinnedLayout, .businessBotPinnedFirst, .businessBotPinnedCompact, .businessBotFooter:
             return AyuCustomizationSection.businessBot.rawValue
@@ -1131,6 +1133,7 @@ private enum AyuCustomizationEntry: ItemListNodeEntry {
         case .chatsFooter: return 13
         case .hideStoriesBar: return 99
         case .chatSnow: return 144
+        case .snowIntensity: return 145
         case .hideGiftButton: return 100
         case .hideGreetingSticker: return 116
         case .hidePremiumBadges: return 101
@@ -1243,6 +1246,7 @@ private enum AyuCustomizationEntry: ItemListNodeEntry {
         case .inputToolbarButtons: return (12, 18)
         case .inputTranslateTemplates: return (12, 19)
         case .chatSnow: return (12, 20)
+        case .snowIntensity: return (12, 21)
         // Right after the chats section (chatsFooter = 13).
         case .businessBotHeader: return (13, 1)
         case .businessBotPinned: return (13, 2)
@@ -1387,9 +1391,11 @@ private enum AyuCustomizationEntry: ItemListNodeEntry {
         case .settingsIconsFooter:
             return ItemListTextItem(presentationData: presentationData, text: .plain("Как тонированные иконки iOS: все иконки в настройках Telegram и Shadow получают один цвет фона и один цвет значка. Например, тёмно-серый фон и белый значок. Иконки мини-приложений не меняются."), sectionId: self.section)
         case let .chatSnow(value):
-            return ItemListSwitchItem(presentationData: presentationData, title: "Снег в чатах", text: "Снег приостанавливается, когда iPhone или Telegram экономит заряд.", value: value, sectionId: self.section, style: .blocks, updated: { value in
+            return ItemListSwitchItem(presentationData: presentationData, title: "Снег во всём приложении", text: "Эффект приостанавливается при энергосбережении iOS или Telegram и при включённом «Уменьшении движения».", value: value, sectionId: self.section, style: .blocks, updated: { value in
                 arguments.updateSetting { $0.chatSnow = value }
             })
+        case let .snowIntensity(intensity):
+            return ItemListDisclosureItem(presentationData: presentationData, title: "Интенсивность снега", label: intensity.title, labelStyle: .detailText, sectionId: self.section, style: .blocks, action: arguments.selectSnowIntensity)
         case let .hideStoriesBar(value):
             return ItemListSwitchItem(presentationData: presentationData, title: "Скрыть истории", value: value, sectionId: self.section, style: .blocks, updated: { value in
                 arguments.updateSetting { $0.hideStoriesBar = value }
@@ -1698,6 +1704,9 @@ private func ayuCustomizationEntries(settings: AyuGramSettings, chatVoiceSpeedCo
     }
     entries.append(.inputTranslateTemplates(ShadowInputTranslation.parseTemplates(settings.inputTranslateTemplates).count))
     entries.append(.chatSnow(settings.chatSnow))
+    if settings.chatSnow {
+        entries.append(.snowIntensity(ShadowSnowIntensity(rawValue: settings.chatSnowIntensity) ?? .normal))
+    }
     entries.append(.chatsFooter)
 
     entries.append(.businessBotHeader)
@@ -2108,6 +2117,25 @@ func ayuCustomizationController(context: AccountContext, focus: ShadowSettingsSe
                 sheet?.dismissAnimated()
                 ayuUpdateSettings(context: context) { var settings = $0; settings.mediaSendQuality = value; return settings }
             }))
+        }
+        sheet.setItemGroups([
+            ActionSheetItemGroup(items: items),
+            ActionSheetItemGroup(items: [ActionSheetButtonItem(title: data.strings.Common_Cancel, action: { [weak sheet] in sheet?.dismissAnimated() })])
+        ])
+        presentControllerImpl?(sheet, nil)
+    }
+    arguments.selectSnowIntensity = {
+        let data = context.sharedContext.currentPresentationData.with { $0 }
+        let sheet = ActionSheetController(presentationData: data)
+        let items: [ActionSheetItem] = ShadowSnowIntensity.allCases.map { intensity in
+            return ActionSheetButtonItem(title: intensity.title, action: { [weak sheet] in
+                sheet?.dismissAnimated()
+                ayuUpdateSettings(context: context) { current in
+                    var settings = current
+                    settings.chatSnowIntensity = intensity.rawValue
+                    return settings
+                }
+            })
         }
         sheet.setItemGroups([
             ActionSheetItemGroup(items: items),

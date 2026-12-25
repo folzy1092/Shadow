@@ -146,7 +146,8 @@
 | `shadow://customization/translate-templates` | Шаблоны перевода (открыть) |
 | `shadow://customization/unlimited-favorites` | Безлимитное избранное (стикеры и GIF) |
 | `shadow://customization/compact-chats` | Компактный список чатов |
-| `shadow://customization/chat-snow` | Снег в чатах (пауза при энергосбережении iOS или Telegram) |
+| `shadow://customization/chat-snow` | Снег во всём приложении (пауза при энергосбережении iOS или Telegram) |
+| `shadow://customization/snow-intensity?value=0…2` | Интенсивность снега (лёгкий, обычный, сильный), с 2.9.3 |
 | `shadow://customization/chat-banners` | Фоны чатов |
 | `shadow://customization/chat-banners-photos` | Фоны чатов: фото и чаты (только открыть) |
 | `shadow://customization/business-bot-pinned` | Закреп при бизнес-боте |
