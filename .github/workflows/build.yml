@@ -63,6 +63,9 @@ jobs:
           XCODE_VERSION=$(cat versions.json | python3 -c 'import json,sys;obj=json.load(sys.stdin);print(obj["xcode"]);')
           sudo xcode-select -s /Applications/Xcode_$XCODE_VERSION.app/Contents/Developer
 
+      - name: Check changed Swift and Python sources
+        run: python3 tools/shadow-check.py --github --sources-only
+
       - name: Create canonical source directory
         run: |
           set -x
