@@ -48,13 +48,36 @@ public struct ShadowSnowParticleSpec: Equatable {
         case .normal: base = 45
         case .heavy: base = 72
         }
-        let areaScale = min(1.8, max(0.65, (width / 390.0) * (height / 844.0)))
-        let count = max(6, min(112, Int((base * areaScale * (energySaving ? 0.33 : 1.0)).rounded())))
+        let widthScale: Double = width / 390.0
+        let heightScale: Double = height / 844.0
+        let area: Double = widthScale * heightScale
+        let areaScale: Double = min(1.8, max(0.65, area))
+        let powerScale: Double = energySaving ? 0.33 : 1.0
+        let scaledCount: Double = base * areaScale * powerScale
+        let count: Int = max(6, min(112, Int(scaledCount.rounded())))
+
+        // Keep integer hashing and floating point conversion separate so both
+        // supported Xcode toolchains can type-check this deterministically.
         func unit(_ index: Int, _ salt: Int) -> Double {
-            Double((index * (67 + salt * 14) + salt * 37 + 19) % 997) / 997.0
+            let multiplier: Int = 67 + salt * 14
+            let offset: Int = salt * 37 + 19
+            let hash: Int = index * multiplier + offset
+            let remainder: Int = hash % 997
+            return Double(remainder) / 997.0
         }
-        return (0 ..< count).map { index in
-            Self(x: 0.025 + 0.95 * unit(index, 1), phase: (Double(index) + 0.5) / Double(count), size: 8.0 + 7.0 * unit(index, 2), velocity: 32.0 + 24.0 * unit(index, 3), drift: (unit(index, 4) - 0.5) * 28.0, opacity: 0.50 + 0.35 * unit(index, 5))
+
+        var particles: [Self] = []
+        particles.reserveCapacity(count)
+        for index in 0 ..< count {
+            let x: Double = 0.025 + 0.95 * unit(index, 1)
+            let phase: Double = (Double(index) + 0.5) / Double(count)
+            let size: Double = 8.0 + 7.0 * unit(index, 2)
+            let velocity: Double = 32.0 + 24.0 * unit(index, 3)
+            let drift: Double = (unit(index, 4) - 0.5) * 28.0
+            let opacity: Double = 0.50 + 0.35 * unit(index, 5)
+            let particle = Self(x: x, phase: phase, size: size, velocity: velocity, drift: drift, opacity: opacity)
+            particles.append(particle)
         }
+        return particles
     }
 }
