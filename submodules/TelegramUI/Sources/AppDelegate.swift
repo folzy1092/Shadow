@@ -240,6 +240,7 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
     private let shadowAdminAccountsDisposable = MetaDisposable()
     private let shadowSnowDisposable = MetaDisposable()
     private var shadowSnowView: ShadowSnowView?
+    private var shadowSnowAppearance: ShadowSnowAppearance?
     private var memoryUsageOverlayView: UILabel?
     
     private let crashReportPromptDisposable = MetaDisposable()
@@ -1553,7 +1554,7 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
             }
             self.crashReportPromptDisposable.set(nil)
             self.shadowSnowDisposable.set(nil)
-            self.updateShadowSnow(intensity: nil)
+            self.updateShadowSnow(appearance: nil)
             self.contextValue = context
             if let context = context {
                 setupLegacyComponents(context: context.context)
@@ -1952,28 +1953,38 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
         |> distinctUntilChanged
         self.shadowSnowDisposable.set((combineLatest(intensity, self.isActivePromise.get(), context.sharedContext.appLockContext.isPasscodeLocked, energySaving)
         |> map { intensity, active, locked, energySaving in
-            return active && !locked && !energySaving ? intensity : nil
+            return ShadowSnowAppearance.active(intensity: intensity, appActive: active, locked: locked, energySaving: energySaving)
         }
         |> distinctUntilChanged
-        |> deliverOnMainQueue).start(next: { [weak self] intensity in
-            self?.updateShadowSnow(intensity: intensity)
+        |> deliverOnMainQueue).start(next: { [weak self] appearance in
+            guard let self, self.contextValue?.context.account === context.account else { return }
+            self.updateShadowSnow(appearance: appearance)
         }))
     }
 
-    private func updateShadowSnow(intensity: ShadowSnowIntensity?) {
-        guard let intensity, let window = self.window else {
+    private func updateShadowSnow(appearance: ShadowSnowAppearance?) {
+        self.shadowSnowAppearance = appearance
+        self.reconcileShadowSnow()
+    }
+
+    private func reconcileShadowSnow() {
+        // Use the persistent Telegram window content host, not a sibling of its
+        // root controller that UIKit can replace when a scene attaches.
+        guard self.isActiveValue, let appearance = self.shadowSnowAppearance, let host = self.mainWindow?.hostView.containerView else {
             self.shadowSnowView?.removeFromSuperview()
             self.shadowSnowView = nil
             return
         }
-
-        if let view = self.shadowSnowView {
-            view.intensity = intensity
-        } else {
-            let view = ShadowSnowView(frame: window.bounds, intensity: intensity)
-            window.addSubview(view)
-            self.shadowSnowView = view
+        let view = self.shadowSnowView ?? ShadowSnowView(frame: host.bounds, intensity: appearance.intensity, energySaving: appearance.energySaving)
+        if view.superview !== host {
+            view.removeFromSuperview()
+            view.frame = host.bounds
+            host.addSubview(view)
+        } else if view.frame != host.bounds {
+            view.frame = host.bounds
         }
+        view.setAppearance(appearance)
+        self.shadowSnowView = view
     }
 
     func application(_ application: UIApplication, configurationForConnecting connectingSceneSession: UISceneSession, options: UIScene.ConnectionOptions) -> UISceneConfiguration {
@@ -2013,6 +2024,7 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
 
         self.mainWindow?.updateDeviceMetrics()
         self.window?.makeKeyAndVisible()
+        self.reconcileShadowSnow()
 
         for context in connectionOptions.urlContexts {
             let url = context.url
@@ -2239,6 +2251,7 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
     func handleWillResignActive() {
         self.isActiveValue = false
         self.isActivePromise.set(false)
+        self.updateShadowSnow(appearance: nil)
         self.clearNotificationsManager?.commitNow()
         
         if let navigationController = self.mainWindow.viewController as? NavigationController {
@@ -2291,6 +2304,7 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
         self.isInForegroundPromise.set(false)
         self.isActiveValue = false
         self.isActivePromise.set(false)
+        self.updateShadowSnow(appearance: nil)
         self.chatReadHold.didEnterBackground()
         
         final class TaskIdHolder {
@@ -2351,6 +2365,7 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
         self.isActiveValue = true
         self.isActivePromise.set(true)
         self.chatReadHold.didBecomeActive()
+        self.reconcileShadowSnow()
 
         self.resetBadge()
         

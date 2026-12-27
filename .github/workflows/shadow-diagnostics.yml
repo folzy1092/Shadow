@@ -28,3 +28,28 @@ jobs:
           fetch-depth: 2
       - name: Check changed sources and run Shadow tests
         run: python3 tools/shadow-check.py --github
+
+  snow-render:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Boot a disposable iPhone simulator
+        shell: bash
+        run: |
+          SIM=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; devices=json.load(sys.stdin)["devices"]; print(next(d["udid"] for runtime, entries in reversed(list(devices.items())) if "iOS" in runtime for d in entries if d.get("isAvailable") and d["name"].startswith("iPhone")))')
+          echo "SIM=$SIM" >> "$GITHUB_ENV"
+          xcrun simctl bootstatus "$SIM" -b
+      - name: Capture actual snow pixels on light and dark backgrounds
+        shell: bash
+        run: |
+          python3 -m venv "$RUNNER_TEMP/snow-venv"
+          "$RUNNER_TEMP/snow-venv/bin/python" -m pip install Pillow
+          OUT="$RUNNER_TEMP/shadow-snow-capture" PYTHON="$RUNNER_TEMP/snow-venv/bin/python" bash Tests/ShadowSnowCapture/capture.sh
+      - name: Preserve frames and results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: shadow-snow-visual
+          path: ${{ runner.temp }}/shadow-snow-capture/
+          if-no-files-found: warn

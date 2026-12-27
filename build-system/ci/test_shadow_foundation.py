@@ -23,6 +23,7 @@ def main():
         ('screenshot-grouping', 'submodules/TelegramUI/Sources/Chat/ShadowMessageScreenshotGrouping.swift', 'Tests/ShadowSettings/ScreenshotGroupingTests.swift'),
         ('peer-name', 'submodules/TelegramCore/Sources/AyuGram/ShadowPeerName.swift', 'Tests/ShadowSettings/PeerNameTests.swift'),
         ('message-screenshot', 'submodules/TelegramCore/Sources/AyuGram/ShadowMessageScreenshotSettings.swift', 'Tests/ShadowSettings/MessageScreenshotTests.swift'),
+        ('snow-appearance', 'submodules/TelegramCore/Sources/AyuGram/ShadowSnowIntensity.swift', 'Tests/ShadowSettings/SnowAppearanceTests.swift'),
         ('document', ('submodules/TelegramCore/Sources/AyuGram/ShadowSettingsDocument.swift', 'submodules/TelegramCore/Sources/AyuGram/ShadowSnowIntensity.swift'), 'Tests/ShadowSettings/DocumentTests.swift'),
         ('update-check', 'submodules/TelegramCore/Sources/AyuGram/ShadowUpdateCheck.swift', 'Tests/ShadowSettings/UpdateCheckTests.swift'),
         ('chat-lock', ('submodules/TelegramCore/Sources/AyuGram/ShadowChatLock.swift', 'submodules/TelegramCore/Sources/AyuGram/ShadowDisguise.swift'), 'Tests/ShadowSettings/ChatLockTests.swift'),

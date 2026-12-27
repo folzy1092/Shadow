@@ -1391,7 +1391,7 @@ private enum AyuCustomizationEntry: ItemListNodeEntry {
         case .settingsIconsFooter:
             return ItemListTextItem(presentationData: presentationData, text: .plain("Как тонированные иконки iOS: все иконки в настройках Telegram и Shadow получают один цвет фона и один цвет значка. Например, тёмно-серый фон и белый значок. Иконки мини-приложений не меняются."), sectionId: self.section)
         case let .chatSnow(value):
-            return ItemListSwitchItem(presentationData: presentationData, title: "Снег во всём приложении", text: "Эффект приостанавливается при энергосбережении iOS или Telegram и при включённом «Уменьшении движения».", value: value, sectionId: self.section, style: .blocks, updated: { value in
+            return ItemListSwitchItem(presentationData: presentationData, title: "Снег во всём приложении", text: "При энергосбережении снег становится слабее. При включённом «Уменьшении движения» в iOS снег отключается.", value: value, sectionId: self.section, style: .blocks, updated: { value in
                 arguments.updateSetting { $0.chatSnow = value }
             })
         case let .snowIntensity(intensity):
