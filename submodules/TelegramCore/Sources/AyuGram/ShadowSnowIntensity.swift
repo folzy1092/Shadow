@@ -30,8 +30,7 @@ public struct ShadowSnowAppearance: Equatable {
     }
 }
 
-/// Deterministic initial distribution: every flake starts at a distinct phase
-/// across the visible screen rather than waiting for an emitter warm-up.
+/// A reproducible scatter of flakes with independent positions and speeds.
 public struct ShadowSnowParticleSpec: Equatable {
     public let x: Double
     public let phase: Double
@@ -56,25 +55,28 @@ public struct ShadowSnowParticleSpec: Equatable {
         let scaledCount: Double = base * areaScale * powerScale
         let count: Int = max(6, min(112, Int(scaledCount.rounded())))
 
-        // Keep integer hashing and floating point conversion separate so both
-        // supported Xcode toolchains can type-check this deterministically.
-        func unit(_ index: Int, _ salt: Int) -> Double {
-            let multiplier: Int = 67 + salt * 14
-            let offset: Int = salt * 37 + 19
-            let hash: Int = index * multiplier + offset
-            let remainder: Int = hash % 997
-            return Double(remainder) / 997.0
+        // SplitMix64 keeps the scatter reproducible and avoids repeated rows and diagonals.
+        // The sequence starts at the same seed so density changes can keep existing flakes.
+        var state: UInt64 = 0xD1B5_4A32_D192_ED03
+        func unit() -> Double {
+            state &+= 0x9E37_79B9_7F4A_7C15
+            var value = state
+            value = (value ^ (value >> 30)) &* 0xBF58_476D_1CE4_E5B9
+            value = (value ^ (value >> 27)) &* 0x94D0_49BB_1331_11EB
+            value ^= value >> 31
+            return Double(value >> 11) / 9_007_199_254_740_992.0
         }
 
         var particles: [Self] = []
         particles.reserveCapacity(count)
-        for index in 0 ..< count {
-            let x: Double = 0.025 + 0.95 * unit(index, 1)
-            let phase: Double = (Double(index) + 0.5) / Double(count)
-            let size: Double = 8.0 + 7.0 * unit(index, 2)
-            let velocity: Double = 32.0 + 24.0 * unit(index, 3)
-            let drift: Double = (unit(index, 4) - 0.5) * 28.0
-            let opacity: Double = 0.50 + 0.35 * unit(index, 5)
+        for _ in 0 ..< count {
+            let x: Double = unit()
+            let phase: Double = unit()
+            let size: Double = 8.0 + 7.0 * unit()
+            let velocity: Double = 24.0 + 22.0 * unit()
+            let sway: Double = 12.0 + 18.0 * unit()
+            let drift: Double = unit() < 0.5 ? -sway : sway
+            let opacity: Double = 0.50 + 0.35 * unit()
             let particle = Self(x: x, phase: phase, size: size, velocity: velocity, drift: drift, opacity: opacity)
             particles.append(particle)
         }

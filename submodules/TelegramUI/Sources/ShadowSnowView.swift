@@ -4,7 +4,6 @@ import TelegramCore
 final class ShadowSnowView: UIView {
     private var particles: [CALayer] = []
     private var renderedSize: CGSize = .zero
-    private var renderedCount = 0
     private var appearance: ShadowSnowAppearance
 
     var intensity: ShadowSnowIntensity {
@@ -64,7 +63,6 @@ final class ShadowSnowView: UIView {
         }
         self.particles.removeAll()
         self.renderedSize = .zero
-        self.renderedCount = 0
     }
 
     private func updateParticles() {
@@ -78,53 +76,61 @@ final class ShadowSnowView: UIView {
             self.clearParticles()
             return
         }
-        guard self.renderedSize != self.bounds.size || self.renderedCount != specs.count else { return }
-        self.clearParticles()
-        self.renderedSize = self.bounds.size
-        self.renderedCount = specs.count
+        if self.renderedSize != self.bounds.size {
+            self.clearParticles()
+            self.renderedSize = self.bounds.size
+        }
+        guard self.particles.count != specs.count else { return }
 
-        // Fixed, pre-seeded sprites avoid a blank first frame and do not depend on
-        // an offscreen CAEmitter's warm-up. Core Animation moves the layers without
-        // a per-frame CPU timer. Flakes wrap only outside the visible top/bottom.
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        for spec in specs {
-            let particle = CALayer()
-            let size = CGFloat(spec.size)
-            let x = CGFloat(spec.x) * self.bounds.width
-            let startY = -size
-            let endY = self.bounds.height + size
-            let span = endY - startY
-            let duration = Double(span) / spec.velocity
-            particle.bounds = CGRect(x: 0, y: 0, width: size, height: size)
-            particle.contents = Self.snowflake.cgImage
-            particle.contentsScale = Self.snowflake.scale
-            particle.contentsGravity = .resizeAspect
-            particle.opacity = Float(spec.opacity)
-            particle.position = CGPoint(x: x, y: startY + span * CGFloat(spec.phase))
-            self.layer.addSublayer(particle)
-            self.particles.append(particle)
-
-            let fall = CABasicAnimation(keyPath: "position.y")
-            fall.fromValue = startY
-            fall.toValue = endY
-            fall.duration = duration
-            fall.repeatCount = .infinity
-            fall.timingFunction = CAMediaTimingFunction(name: .linear)
-            fall.beginTime = particle.convertTime(CACurrentMediaTime(), from: nil) - duration * spec.phase
-            particle.add(fall, forKey: "shadowSnowFall")
-
-            let sway = CABasicAnimation(keyPath: "position.x")
-            sway.fromValue = x
-            sway.toValue = x + CGFloat(spec.drift)
-            sway.duration = duration * 0.5
-            sway.autoreverses = true
-            sway.repeatCount = .infinity
-            sway.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-            sway.beginTime = fall.beginTime
-            particle.add(sway, forKey: "shadowSnowSway")
+        while self.particles.count > specs.count {
+            let particle = self.particles.removeLast()
+            particle.removeFromSuperlayer()
+        }
+        for spec in specs.dropFirst(self.particles.count) {
+            self.addParticle(spec)
         }
         CATransaction.commit()
+    }
+
+    private func addParticle(_ spec: ShadowSnowParticleSpec) {
+        let size = CGFloat(spec.size)
+        let x = CGFloat(spec.x) * self.bounds.width
+        let startY = -size
+        let endY = self.bounds.height + size
+        let span = endY - startY
+        let sway = CGFloat(spec.drift)
+        let step = span / 6.0
+
+        // Both cubics have the same tangent where they meet. The sprite repeats
+        // only after it has left the bottom edge and before it enters the top.
+        let path = CGMutablePath()
+        path.move(to: CGPoint(x: x, y: startY))
+        path.addCurve(to: CGPoint(x: x, y: startY + span * 0.5),
+                      control1: CGPoint(x: x + sway, y: startY + step),
+                      control2: CGPoint(x: x + sway, y: startY + 2.0 * step))
+        path.addCurve(to: CGPoint(x: x, y: endY),
+                      control1: CGPoint(x: x - sway, y: endY - 2.0 * step),
+                      control2: CGPoint(x: x - sway, y: endY - step))
+
+        let particle = CALayer()
+        particle.bounds = CGRect(x: 0, y: 0, width: size, height: size)
+        particle.contents = Self.snowflake.cgImage
+        particle.contentsScale = Self.snowflake.scale
+        particle.contentsGravity = .resizeAspect
+        particle.opacity = Float(spec.opacity)
+        particle.position = CGPoint(x: x, y: startY + span * CGFloat(spec.phase))
+        self.layer.addSublayer(particle)
+        self.particles.append(particle)
+
+        let fall = CAKeyframeAnimation(keyPath: "position")
+        fall.path = path
+        fall.calculationMode = .paced
+        fall.duration = Double(span) / spec.velocity
+        fall.repeatCount = .infinity
+        fall.beginTime = particle.convertTime(CACurrentMediaTime(), from: nil) - fall.duration * spec.phase
+        particle.add(fall, forKey: "shadowSnowFall")
     }
 
     private static let snowflake = UIGraphicsImageRenderer(size: CGSize(width: 14.0, height: 14.0)).image { context in

@@ -23,9 +23,17 @@ struct SnowAppearanceTests {
             }
             let light = specs(.light), normal = specs(.normal), heavy = specs(.heavy)
             precondition(!light.isEmpty && light.count < normal.count && normal.count < heavy.count)
+            precondition(heavy.prefix(normal.count).elementsEqual(normal))
+            let byHeight = normal.sorted { $0.phase < $1.phase }
+            let neighbors = zip(byHeight, byHeight.dropFirst())
+            let heightGaps = neighbors.map { Int((($1.phase - $0.phase) * 1000).rounded()) }
+            let horizontalSteps = neighbors.map { Int((($1.x - $0.x) * 100).rounded()) }
+            precondition(Set(heightGaps).count >= 8, "Start heights must not form equally spaced rows")
+            precondition(Set(horizontalSteps).count >= 8, "Neighboring flakes must not repeat a fixed horizontal step")
             for intensity in ShadowSnowIntensity.allCases {
                 let flakes = specs(intensity), reduced = specs(intensity, saving: true)
                 precondition(!reduced.isEmpty && reduced.count < flakes.count)
+                precondition(flakes.prefix(reduced.count).elementsEqual(reduced))
                 precondition(specs(intensity, reduceMotion: true).isEmpty)
                 precondition(specs(intensity, saving: true, reduceMotion: true).isEmpty)
                 precondition(flakes == specs(intensity))
