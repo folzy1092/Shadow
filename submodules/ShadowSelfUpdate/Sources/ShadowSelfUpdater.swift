@@ -24,6 +24,7 @@ public final class ShadowSelfUpdater: NSObject {
     // How long iOS has to start the download after the link before the
     // cause is shown.
     static let hintDelay: TimeInterval = 10.0
+    private static let transferTimeout: TimeInterval = 30.0
 
     // How the app shows the install link; all run on the main thread.
     public struct InstallOpener {
@@ -470,11 +471,10 @@ public final class ShadowSelfUpdater: NSObject {
                     return
                 }
                 // The user confirmed: iOS is downloading the IPA.
-                self.hintTimer?.cancel()
-                self.hintTimer = nil
-                self.hidePage()
                 if case .waitingForConfirmation = self.stateValue.stage {
+                    self.hidePage()
                     self.setState(stage: .sending(sent: 0, total: 0))
+                    self.armTransferTimeout(server: server, runId: runId)
                 }
             }
         }
@@ -483,6 +483,7 @@ public final class ShadowSelfUpdater: NSObject {
                 guard let self, let server, self.isCurrent(server, runId: runId), case let .sending(previous, _) = self.stateValue.stage else {
                     return
                 }
+                self.armTransferTimeout(server: server, runId: runId)
                 // Percent steps are enough for the list.
                 if total > 0, previous > 0, sent * 100 / total == previous * 100 / total, sent < total {
                     return
@@ -658,6 +659,48 @@ public final class ShadowSelfUpdater: NSObject {
         self.queue.asyncAfter(deadline: .now() + ShadowSelfUpdater.hintDelay, execute: hint)
     }
 
+    private func armTransferTimeout(server: ShadowInstallServer, runId: Int) {
+        self.hintTimer?.cancel()
+        let timeout = DispatchWorkItem { [weak self, weak server] in
+            guard let self, let server, self.isCurrent(server, runId: runId),
+                  case let .sending(sent, total) = self.stateValue.stage else {
+                return
+            }
+            let activity = server.snapshot()
+            self.updateDiagnostics { $0.server = activity }
+            self.log?("IPA transfer stalled: sent=\(sent), total=\(total), connectionErrors=\(activity.connectionErrors)")
+            self.fail(UpdateError.transferInterrupted)
+        }
+        self.hintTimer = timeout
+        self.queue.asyncAfter(deadline: .now() + Self.transferTimeout, execute: timeout)
+    }
+
+    // Retry a prepared IPA after interruption or after iOS returned without replacing the app.
+    // Call on the main thread to acquire a fresh background task and idle timer lease.
+    public func retryPreparedInstall(keepAwake: () -> Disposable) {
+        let awake = keepAwake()
+        self.queue.async {
+            guard !self.stateValue.isRunning, let item = self.installItem, self.stateValue.signedIPA == item.ipaURL else {
+                DispatchQueue.main.async { awake.dispose() }
+                return
+            }
+            guard FileManager.default.fileExists(atPath: item.ipaURL.path) else {
+                DispatchQueue.main.async { awake.dispose() }
+                var state = self.stateValue
+                state.signedIPA = nil
+                self.setState(state)
+                self.fail(UpdateError.preparedFileMissing)
+                return
+            }
+
+            self.runId += 1
+            self.releaseAwake()
+            self.keepAwake = awake
+            self.log?("Retrying installation with the prepared IPA")
+            self.beginInstall(item: item, runId: self.runId)
+        }
+    }
+
     // "Показать окно установки": the window was dismissed or never came.
     public func retryInstallPrompt() {
         self.queue.async {
@@ -801,6 +844,8 @@ public final class ShadowSelfUpdater: NSObject {
         case packing
         case http(Int)
         case installLink
+        case transferInterrupted
+        case preparedFileMissing
 
         var errorDescription: String? {
             switch self {
@@ -808,6 +853,8 @@ public final class ShadowSelfUpdater: NSObject {
             case .badArchive: return "Скачанный файл — не IPA Shadow."
             case let .signing(reason): return "Подпись: \(reason)"
             case .packing: return "Не удалось упаковать подписанный IPA."
+            case .transferInterrupted: return "Передача файла в iOS остановилась. Нажмите «Повторить установку» и держите Shadow открытым до завершения передачи."
+            case .preparedFileMissing: return "Подписанный файл больше недоступен. Запустите обновление заново."
             case let .http(status): return "Сервер вернул \(status) при загрузке IPA."
             case .installLink: return "Не удалось составить ссылку установки. Поделитесь подписанным IPA и установите его через ESign."
             }

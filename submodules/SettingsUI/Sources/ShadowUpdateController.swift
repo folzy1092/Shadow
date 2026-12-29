@@ -29,7 +29,7 @@ enum ShadowHubSelfUpdateAction: Int32 {
         switch self {
         case .showPrompt: return "Показать окно установки"
         case .share: return "Поделиться подписанным IPA"
-        case .retry: return "Повторить"
+        case .retry: return "Повторить установку"
         case .cancel: return "Отменить"
         }
     }
@@ -88,7 +88,7 @@ func shadowSelfUpdateRow(_ state: ShadowSelfUpdater.State) -> (String, String, D
         return ("Подтвердите установку в окне iOS", "Нажмите «Установить» в системном окне.", nil)
     case let .sending(sent, total):
         let fraction = total > 0 ? Double(sent) / Double(total) : 0.0
-        return ("Установка: передача в iOS · \(shadowPercent(fraction))", "Не закрывайте Shadow до конца передачи.", fraction)
+        return ("Установка: передача в iOS · \(shadowPercent(fraction))", "Оставайтесь на этом экране до конца передачи.", fraction)
     case .installing:
         return ("Файл обновления передан iOS", "iOS проверяет и устанавливает сборку. Если появится сообщение об ошибке, сохраните его текст. Номер сборки можно проверить после повторного запуска Shadow.", 1.0)
     case let .failed(reason):
@@ -180,10 +180,10 @@ private func shadowSelfUpdateActions(_ state: ShadowSelfUpdater.State, canRetry:
     case .waitingForConfirmation:
         return [.showPrompt, .share, .cancel]
     case .installing:
-        return state.signedIPA != nil ? [.share] : []
+        return state.signedIPA != nil ? [.retry, .share] : []
     case .failed:
         var actions: [ShadowHubSelfUpdateAction] = []
-        if canRetry {
+        if canRetry || state.signedIPA != nil {
             actions.append(.retry)
         }
         if state.signedIPA != nil {
@@ -441,12 +441,21 @@ func shadowUpdateController(context: AccountContext) -> ViewController {
         }
     }
 
+    let bindings = context.sharedContext.applicationBindings
+    let keepUpdateAwake: () -> Disposable = {
+        let idleTimer = bindings.pushIdleTimerExtension()
+        let backgroundTask = ShadowBackgroundTask()
+        return ActionDisposable {
+            idleTimer.dispose()
+            backgroundTask.end()
+        }
+    }
+
     let beginUpdate: (Bool) -> Void = { allowWithoutService in
         guard let release = availableRelease, let url = release.downloadURL else {
             return
         }
         let version = release.changelog.first(where: { $0.build == release.build })?.version
-        let bindings = context.sharedContext.applicationBindings
         // The result of UIApplication.open goes to the diagnostics line.
         let opener = ShadowSelfUpdater.InstallOpener(openURL: { installURL, completion in
             UIApplication.shared.open(installURL, options: [:], completionHandler: completion)
@@ -459,14 +468,7 @@ func shadowUpdateController(context: AccountContext) -> ViewController {
         })
         ShadowSelfUpdater.shared.start(ipaURL: url, build: release.build, version: version, allowWithoutService: allowWithoutService, opener: opener, log: { message in
             Logger.shared.log("ShadowUpdate", message)
-        }, keepAwake: {
-            let idleTimer = bindings.pushIdleTimerExtension()
-            let backgroundTask = ShadowBackgroundTask()
-            return ActionDisposable {
-                idleTimer.dispose()
-                backgroundTask.end()
-            }
-        })
+        }, keepAwake: keepUpdateAwake)
     }
 
     let startSelfUpdate: () -> Void = {
@@ -518,7 +520,12 @@ func shadowUpdateController(context: AccountContext) -> ViewController {
             let share = UIActivityViewController(activityItems: [ipa], applicationActivities: nil)
             context.sharedContext.applicationBindings.presentNativeController(share)
         case .retry:
-            startSelfUpdate()
+            let updater = ShadowSelfUpdater.shared
+            if updater.currentState.signedIPA != nil {
+                updater.retryPreparedInstall(keepAwake: keepUpdateAwake)
+            } else {
+                startSelfUpdate()
+            }
         case .cancel:
             ShadowSelfUpdater.shared.cancel()
         }

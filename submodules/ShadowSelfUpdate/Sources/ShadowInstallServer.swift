@@ -330,10 +330,10 @@ final class ShadowInstallServer {
             self.reportActivity()
             self.send(connection, status: "200 OK", headers: ["Content-Type": "image/png"], body: ShadowInstallServer.iconData(size: path == "/icon57.png" ? 57 : 512), isHead: isHead)
         case ShadowInstallLinks.payloadPath:
-            self.activity.payloadRequested = true
-            self.reportActivity()
-            if !self.didReportPayload {
+            if !isHead && !self.didReportPayload {
+                self.activity.payloadRequested = true
                 self.didReportPayload = true
+                self.reportActivity()
                 self.onPayloadRequested?()
             }
             self.sendPayload(connection, range: headers["range"], isHead: isHead)
@@ -430,7 +430,8 @@ final class ShadowInstallServer {
                 file.closeFile()
                 return
             }
-            if error != nil {
+            if let error {
+                self.noteConnectionError(error)
                 file.closeFile()
                 connection.cancel()
                 return

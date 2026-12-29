@@ -128,6 +128,20 @@ class SelfUpdateContracts(unittest.TestCase):
         self.assertIn("public func cause(now: Date) -> String", diagnostics)
         self.assertIn("«Поделиться подписанным IPA»", diagnostics)
 
+    def test_interrupted_install_can_retry_the_signed_ipa(self):
+        server = read("ShadowSelfUpdate/Sources/ShadowInstallServer.swift")
+        payload = server.split("case ShadowInstallLinks.payloadPath:", 1)[1].split("default:", 1)[0]
+        self.assertIn("if !isHead && !self.didReportPayload", payload)
+        updater = read("ShadowSelfUpdate/Sources/ShadowSelfUpdater.swift")
+        self.assertIn("self.armTransferTimeout(server: server, runId: runId)", updater)
+        self.assertIn("self.fail(UpdateError.transferInterrupted)", updater)
+        retry = updater.split("public func retryPreparedInstall(", 1)[1].split("\n    }\n", 1)[0]
+        self.assertIn("self.stateValue.signedIPA == item.ipaURL", retry)
+        self.assertIn("self.beginInstall(item: item, runId: self.runId)", retry)
+        self.assertNotIn("self.download(", retry)
+        update = read("SettingsUI/Sources/ShadowUpdateController.swift")
+        self.assertIn("updater.retryPreparedInstall(keepAwake: keepUpdateAwake)", update)
+
     def test_hub_and_screen(self):
         hub = read("SettingsUI/Sources/AyuGramSettingsController.swift")
         self.assertIn("ShadowSelfUpdater.shared.state", hub)
