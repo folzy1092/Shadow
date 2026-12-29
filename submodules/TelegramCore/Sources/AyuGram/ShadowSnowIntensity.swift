@@ -38,6 +38,7 @@ public struct ShadowSnowParticleSpec: Equatable {
     public let velocity: Double
     public let drift: Double
     public let opacity: Double
+    public let angularVelocity: Double
 
     public static func make(width: Double, height: Double, intensity: ShadowSnowIntensity, energySaving: Bool, reduceMotion: Bool) -> [Self] {
         guard !reduceMotion, width.isFinite, height.isFinite, width > 0, height > 0 else { return [] }
@@ -72,12 +73,15 @@ public struct ShadowSnowParticleSpec: Equatable {
         for _ in 0 ..< count {
             let x: Double = unit()
             let phase: Double = unit()
-            let size: Double = 8.0 + 7.0 * unit()
-            let velocity: Double = 24.0 + 22.0 * unit()
+            let depth: Double = unit()
+            let size: Double = 5.0 + 9.0 * depth * depth
+            let velocity: Double = 19.0 + 16.0 * depth + 8.0 * unit()
             let sway: Double = 12.0 + 18.0 * unit()
             let drift: Double = unit() < 0.5 ? -sway : sway
-            let opacity: Double = 0.50 + 0.35 * unit()
-            let particle = Self(x: x, phase: phase, size: size, velocity: velocity, drift: drift, opacity: opacity)
+            let opacity: Double = 0.50 + 0.23 * depth
+            let spin: Double = 0.10 + 0.24 * unit()
+            let angularVelocity: Double = unit() < 0.5 ? -spin : spin
+            let particle = Self(x: x, phase: phase, size: size, velocity: velocity, drift: drift, opacity: opacity, angularVelocity: angularVelocity)
             particles.append(particle)
         }
         return particles

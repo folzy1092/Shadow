@@ -54,6 +54,22 @@ public final class ShadowSelfUpdater: NSObject {
         // The whole IPA is with iOS; Shadow is about to be closed by the install.
         case installing
         case failed(String)
+
+        fileprivate var diagnosticName: String {
+            switch self {
+            case .idle: return "idle"
+            case .downloading: return "download"
+            case .unpacking: return "unpack"
+            case .signing: return "sign"
+            case .packing: return "pack"
+            case .startingServer: return "start-server"
+            case .waitingForConfirmation(hint: false): return "waiting-for-ios"
+            case .waitingForConfirmation(hint: true): return "waiting-for-ios-timeout"
+            case .sending: return "send-to-ios"
+            case .installing: return "ipa-handed-off"
+            case .failed: return "failed"
+            }
+        }
     }
 
     public struct State: Equatable {
@@ -87,6 +103,7 @@ public final class ShadowSelfUpdater: NSObject {
     private var keepAwake: Disposable?
     private var hintTimer: DispatchWorkItem?
     private var opener: InstallOpener?
+    private var log: ((String) -> Void)?
     private var installItem: ShadowInstallServer.Item?
     // The backloop pack, kept only while the system trusts its certificate.
     private var trustedMaterial: ShadowLocalTLSIdentity.Material?
@@ -127,7 +144,7 @@ public final class ShadowSelfUpdater: NSObject {
     private var allowWithoutService = false
 
     // Call on the main thread. keepAwake holds the screen on during installation.
-    public func start(ipaURL: URL, build: Int, version: String?, allowWithoutService: Bool, opener: InstallOpener, keepAwake: @escaping () -> Disposable) {
+    public func start(ipaURL: URL, build: Int, version: String?, allowWithoutService: Bool, opener: InstallOpener, log: @escaping (String) -> Void = { _ in }, keepAwake: @escaping () -> Disposable) {
         let awake = keepAwake()
         self.queue.async {
             if self.stateValue.isRunning {
@@ -140,6 +157,9 @@ public final class ShadowSelfUpdater: NSObject {
             let runId = self.runId
             self.cleanUp()
             self.opener = opener
+            self.log = log
+            let installedBuild = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "unknown"
+            self.log?("Update requested: installed=\(installedBuild), target=\(build)")
             self.releaseAwake()
             self.keepAwake = awake
             self.setState(State(stage: .downloading(received: 0, total: 0), build: build, signedIPA: nil))
@@ -696,11 +716,20 @@ public final class ShadowSelfUpdater: NSObject {
     }
 
     private func setState(_ state: State) {
+        let stage = state.stage.diagnosticName
+        if stage != self.stateValue.stage.diagnosticName || state.build != self.stateValue.build {
+            self.log?("Stage: \(stage)")
+            if case .waitingForConfirmation(hint: true) = state.stage, let diagnostics = state.diagnostics {
+                self.log?("iOS handoff: prompt=\(diagnostics.promptSeen), listenerReady=\(diagnostics.server.isReady), manifestRequested=\(diagnostics.server.manifestRequested), payloadRequested=\(diagnostics.server.payloadRequested)")
+            }
+        }
         self.stateValue = state
         self.statePromise.set(state)
     }
 
     private func fail(_ error: Error) {
+        let code = error as NSError
+        self.log?("Failed during \(self.stateValue.stage.diagnosticName): \(code.domain) (\(code.code))")
         var state = self.stateValue
         state.stage = .failed(error.localizedDescription)
         self.finish(state)
@@ -755,6 +784,7 @@ public final class ShadowSelfUpdater: NSObject {
         self.server = nil
         self.hidePage()
         self.opener = nil
+        self.log = nil
         self.installItem = nil
         self.trustedMaterial = nil
         self.awaitingCertificate = false

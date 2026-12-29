@@ -40,6 +40,8 @@ struct SnowAppearanceTests {
                 precondition(Set(flakes.map(\.phase)).count == flakes.count)
                 precondition(flakes.filter { $0.phase >= 0.1 && $0.phase <= 0.9 }.count >= flakes.count / 2)
                 precondition(flakes.allSatisfy { (0...1).contains($0.x) && (0...1).contains($0.phase) && $0.size > 0 && $0.velocity > 0 && $0.opacity >= 0.5 })
+                precondition(flakes.allSatisfy { (0.10...0.34).contains(abs($0.angularVelocity)) })
+                precondition(flakes.contains { $0.angularVelocity < 0 } && flakes.contains { $0.angularVelocity > 0 })
             }
         }
         for size in [(0.0, 700.0), (400.0, 0.0), (-1.0, 5.0), (Double.infinity, 5.0)] {

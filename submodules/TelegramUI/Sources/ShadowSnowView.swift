@@ -121,16 +121,29 @@ final class ShadowSnowView: UIView {
         particle.contentsGravity = .resizeAspect
         particle.opacity = Float(spec.opacity)
         particle.position = CGPoint(x: x, y: startY + span * CGFloat(spec.phase))
+        let initialAngle = spec.phase * 2.0 * Double.pi
+        particle.transform = CATransform3DMakeRotation(CGFloat(initialAngle), 0.0, 0.0, 1.0)
         self.layer.addSublayer(particle)
         self.particles.append(particle)
 
+        let now = particle.convertTime(CACurrentMediaTime(), from: nil)
         let fall = CAKeyframeAnimation(keyPath: "position")
         fall.path = path
         fall.calculationMode = .paced
         fall.duration = Double(span) / spec.velocity
         fall.repeatCount = .infinity
-        fall.beginTime = particle.convertTime(CACurrentMediaTime(), from: nil) - fall.duration * spec.phase
+        fall.beginTime = now - fall.duration * spec.phase
         particle.add(fall, forKey: "shadowSnowFall")
+
+        let spin = CABasicAnimation(keyPath: "transform.rotation.z")
+        spin.fromValue = initialAngle
+        let turn = spec.angularVelocity < 0.0 ? -2.0 * Double.pi : 2.0 * Double.pi
+        spin.toValue = initialAngle + turn
+        spin.duration = abs(turn / spec.angularVelocity)
+        spin.timingFunction = CAMediaTimingFunction(name: .linear)
+        spin.repeatCount = .infinity
+        spin.beginTime = now
+        particle.add(spin, forKey: "shadowSnowSpin")
     }
 
     private static let snowflake = UIGraphicsImageRenderer(size: CGSize(width: 14.0, height: 14.0)).image { context in
@@ -140,19 +153,18 @@ final class ShadowSnowView: UIView {
         for spoke in 0 ..< 6 {
             let rotation = CGAffineTransform(rotationAngle: CGFloat(spoke) * .pi / 3.0)
             path.move(to: .zero, transform: rotation)
-            path.addLine(to: CGPoint(x: 0.0, y: 5.7), transform: rotation)
-            path.move(to: CGPoint(x: -1.5, y: 4.8), transform: rotation)
+            path.addLine(to: CGPoint(x: 0.0, y: 5.5), transform: rotation)
+            path.move(to: CGPoint(x: -1.65, y: 4.65), transform: rotation)
             path.addLine(to: CGPoint(x: 0.0, y: 3.4), transform: rotation)
-            path.addLine(to: CGPoint(x: 1.5, y: 4.8), transform: rotation)
+            path.addLine(to: CGPoint(x: 1.65, y: 4.65), transform: rotation)
         }
 
+        // A diffuse shadow keeps the white sprite visible on light surfaces.
+        canvas.setShadow(offset: .zero, blur: 1.25, color: UIColor(white: 0.18, alpha: 0.58).cgColor)
         canvas.setLineCap(.round)
-        canvas.setStrokeColor(UIColor.black.withAlphaComponent(0.30).cgColor)
-        canvas.setLineWidth(2.4)
-        canvas.addPath(path)
-        canvas.strokePath()
+        canvas.setLineJoin(.round)
         canvas.setStrokeColor(UIColor.white.cgColor)
-        canvas.setLineWidth(1.15)
+        canvas.setLineWidth(1.45)
         canvas.addPath(path)
         canvas.strokePath()
     }

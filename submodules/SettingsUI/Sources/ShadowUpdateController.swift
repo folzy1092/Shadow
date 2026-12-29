@@ -90,7 +90,7 @@ func shadowSelfUpdateRow(_ state: ShadowSelfUpdater.State) -> (String, String, D
         let fraction = total > 0 ? Double(sent) / Double(total) : 0.0
         return ("Установка: передача в iOS · \(shadowPercent(fraction))", "Не закрывайте Shadow до конца передачи.", fraction)
     case .installing:
-        return ("iOS устанавливает обновление", "Shadow сейчас закроется и обновится. Если иконка застряла на «Ожидание», откройте её ещё раз.", 1.0)
+        return ("Файл обновления передан iOS", "iOS проверяет и устанавливает сборку. Если появится сообщение об ошибке, сохраните его текст. Номер сборки можно проверить после повторного запуска Shadow.", 1.0)
     case let .failed(reason):
         return ("Не удалось обновить", reason, nil)
     }
@@ -457,7 +457,9 @@ func shadowUpdateController(context: AccountContext) -> ViewController {
         }, hidePage: {
             ShadowInstallPage.shared.hide()
         })
-        ShadowSelfUpdater.shared.start(ipaURL: url, build: release.build, version: version, allowWithoutService: allowWithoutService, opener: opener, keepAwake: {
+        ShadowSelfUpdater.shared.start(ipaURL: url, build: release.build, version: version, allowWithoutService: allowWithoutService, opener: opener, log: { message in
+            Logger.shared.log("ShadowUpdate", message)
+        }, keepAwake: {
             let idleTimer = bindings.pushIdleTimerExtension()
             let backgroundTask = ShadowBackgroundTask()
             return ActionDisposable {
@@ -477,6 +479,7 @@ func shadowUpdateController(context: AccountContext) -> ViewController {
         )
         let alert: UIAlertController
         if let problem {
+            Logger.shared.log("ShadowUpdate", "Profile preflight blocked update: \(problem)")
             alert = UIAlertController(title: "Проверьте подпись", message: problem, preferredStyle: .alert)
         } else if store.hasNotificationServiceProfile {
             beginUpdate(false)
