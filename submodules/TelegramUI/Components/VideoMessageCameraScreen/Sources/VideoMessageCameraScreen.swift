@@ -1432,8 +1432,6 @@ public class VideoMessageCameraScreen: ViewController {
         }
 
         func animateOut(completion: @escaping () -> Void) {
-            self.camera?.stopCapture(invalidate: true)
-                                    
             UIView.animate(withDuration: 0.25, animations: {
                 self.backgroundView.alpha = 0.0
             }, completion: { [weak self] _ in
@@ -2604,11 +2602,13 @@ public class VideoMessageCameraScreen: ViewController {
         guard !self.isDismissed else {
             return
         }
-        
-        self.node.dismissAllTooltips()
-        
-        self.node.camera?.stopCapture(invalidate: true)
         self.isDismissed = true
+
+        self.node.dismissAllTooltips()
+        // Shadow: both dismissal paths stop here. Repeating this in animateOut
+        // can reconfigure the session while its previews are detaching.
+        self.node.camera?.stopCapture(invalidate: true)
+
         // Shadow: the CameraNeo screen is over once the main thread is still
         // alive a moment after it closed (see ShadowRoundVideoCameraFallback).
         let endsModernSession = self.node.shadowUsesModernCamera

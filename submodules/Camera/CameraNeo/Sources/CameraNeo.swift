@@ -137,31 +137,31 @@ final class CameraNeo: NSObject, CameraProtocol {
 
     deinit {
         NotificationCenter.default.removeObserver(self)
-        // Shadow: never wait here. The camera is released on the main thread
-        // when the round-video screen closes (Cancel, Send, leaving the chat),
-        // and the stock deinit did `sessionQueue.sync` + `mediaQueue.sync`
-        // there: stopping and reconfiguring a session whose preview layer is
-        // on screen can need the main thread, so the app froze. Like
-        // CameraLegacy, hand the session and the recorder to their own queues
-        // and return; only the delegates (this object) are dropped right away.
-        self.primaryVideoOutput?.setSampleBufferDelegate(nil, queue: nil)
-        self.secondaryVideoOutput?.setSampleBufferDelegate(nil, queue: nil)
-        self.audioOutput?.setSampleBufferDelegate(nil, queue: nil)
+        // Shadow: never wait on the session or media queue here. Closing the
+        // screen can release the camera on the main thread, which the preview needs.
+        // A pending stop captures self weakly, so keep this fallback unless
+        // the session queue already performed the final teardown.
+        if !self.isInvalidated {
+            self.primaryVideoOutput?.setSampleBufferDelegate(nil, queue: nil)
+            self.secondaryVideoOutput?.setSampleBufferDelegate(nil, queue: nil)
+            self.audioOutput?.setSampleBufferDelegate(nil, queue: nil)
 
-        let session = self.session
-        self.sessionQueue.async {
-            if session.isRunning {
-                session.stopRunning()
+            let session = self.session
+            self.sessionQueue.async {
+                if session.isRunning {
+                    session.stopRunning()
+                }
+                session.beginConfiguration()
+                for output in session.outputs {
+                    session.removeOutput(output)
+                }
+                for input in session.inputs {
+                    session.removeInput(input)
+                }
+                session.commitConfiguration()
             }
-            session.beginConfiguration()
-            for output in session.outputs {
-                session.removeOutput(output)
-            }
-            for input in session.inputs {
-                session.removeInput(input)
-            }
-            session.commitConfiguration()
         }
+        // Recorder cancellation runs independently on the media queue.
         if let recorder = self.recorder {
             self.mediaQueue.async {
                 recorder.cancel()
@@ -186,7 +186,7 @@ final class CameraNeo: NSObject, CameraProtocol {
 
     func stopCapture(invalidate: Bool) {
         self.sessionQueue.async { [weak self] in
-            guard let self else {
+            guard let self, !self.isInvalidated else {
                 return
             }
             self.wantsRunning = false

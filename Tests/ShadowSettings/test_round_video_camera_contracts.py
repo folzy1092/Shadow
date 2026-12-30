@@ -58,6 +58,41 @@ class RoundVideoCameraContracts(unittest.TestCase):
         self.assertIn('"CFBundleVersion"', fallback)
         self.assertIn("failedBuild == Self.currentBuild", fallback)
 
+    def test_dismiss_stops_the_camera_once_with_or_without_animation(self):
+        screen = read(SCREEN / "VideoMessageCameraScreen.swift")
+        dismiss = screen.split("fileprivate func requestDismiss(animated: Bool)", 1)[1].split("\n    }\n", 1)[0]
+        animation = screen.split("func animateOut(completion:", 1)[1].split("\n        }\n", 1)[0]
+        stop = "self.node.camera?.stopCapture(invalidate: true)"
+        self.assertNotIn("stopCapture(", animation)
+        self.assertEqual(dismiss.count(stop), 1)
+        self.assertLess(dismiss.index("guard !self.isDismissed"), dismiss.index("self.isDismissed = true"))
+        self.assertLess(dismiss.index("self.isDismissed = true"), dismiss.index("self.node.dismissAllTooltips()"))
+        self.assertLess(dismiss.index(stop), dismiss.index("if animated"))
+        # A pause keeps the session available for the next segment.
+        pause = screen.split("func pauseCameraCapture()", 1)[1].split("func resumeCameraCapture()", 1)[0]
+        self.assertIn("self.camera?.stopCapture()", pause)
+
+    def test_camera_neo_tears_down_an_invalidated_session_only_once(self):
+        neo = read(NEO / "CameraNeo.swift")
+        stop = neo.split("func stopCapture(invalidate: Bool)", 1)[1].split("var position:", 1)[0]
+        # The previous stop can still be detaching its previews on the main queue.
+        guard = "guard let self, !self.isInvalidated else"
+        self.assertIn(guard, stop)
+        self.assertLess(stop.index("self.sessionQueue.async"), stop.index(guard))
+        self.assertLess(stop.index(guard), stop.index("self.session.isRunning"))
+        self.assertLess(stop.index("if invalidate"), stop.index("self.isInvalidated = true"))
+        self.assertLess(stop.index("self.isInvalidated = true"), stop.index("self.tearDownSession()"))
+        self.assertLess(stop.index("self.tearDownSession()"), stop.index("DispatchQueue.main.async"))
+
+        # If the weak stop block never ran, deinit must still release the session.
+        deinit = neo.split("    deinit {", 1)[1].split("\n    }\n", 1)[0]
+        self.assertIn("if !self.isInvalidated {", deinit)
+        fallback, rest = deinit.split("if !self.isInvalidated {", 1)[1].split("\n        }", 1)
+        self.assertIn("self.sessionQueue.async", fallback)
+        self.assertIn("session.stopRunning()", fallback)
+        self.assertIn("session.beginConfiguration()", fallback)
+        self.assertIn("recorder.cancel()", rest)
+
     def test_camera_neo_never_blocks_the_main_thread_on_release(self):
         # Cancel/Send close the screen and release the camera on the main
         # thread; the stock deinit waited on the session and media queues there
