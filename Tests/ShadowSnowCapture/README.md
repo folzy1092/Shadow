@@ -15,7 +15,14 @@ SIM=<disposable-booted-uuid> OUT=/tmp/shadow-snow-capture bash Tests/ShadowSnowC
 ```
 
 The script installs only the standalone harness bundle ID and removes it afterward.
-The diagnostics workflow preserves screenshots, motion recordings and manifest checks.
+The diagnostics workflow preserves screenshots, motion recordings, recording logs and manifest checks.
+Individual simulator calls are bounded. The recorder receives SIGINT from foreground
+Python and must finalize within 12 seconds. The owned process group must exit,
+and the output must contain complete finite MP4 boxes (file type, media and movie
+track); this is a structural check, not a decoder test. A stuck or malformed
+recording is a failure even after a successful signal exit. Remaining pixel
+comparisons are attempted, then the job reports failure.
+The full Telegram runtime and its IPA workflow are unchanged.
 Visually inspect the recorded frames in both themes. This is not a full Telegram UI
 or physical-device test: separately verify account switching, lock overlay, opening
 chats, settings, sheets, rotation, and the actual updated app on iPhone.

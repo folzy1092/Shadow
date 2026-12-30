@@ -31,7 +31,9 @@ jobs:
 
   snow-render:
     runs-on: macos-15
-    timeout-minutes: 15
+    # Boot, dependency setup and 14 native captures can be slow on shared runners.
+    # Individual simulator operations are bounded separately.
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - name: Boot a disposable iPhone simulator
@@ -39,7 +41,7 @@ jobs:
         run: |
           SIM=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; devices=json.load(sys.stdin)["devices"]; print(next(d["udid"] for runtime, entries in reversed(list(devices.items())) if "iOS" in runtime for d in entries if d.get("isAvailable") and d["name"].startswith("iPhone")))')
           echo "SIM=$SIM" >> "$GITHUB_ENV"
-          xcrun simctl bootstatus "$SIM" -b
+          python3 Tests/ShadowSnowCapture/supervise.py --timeout 300 -- xcrun simctl bootstatus "$SIM" -b
       - name: Capture actual snow pixels on light and dark backgrounds
         shell: bash
         run: |
