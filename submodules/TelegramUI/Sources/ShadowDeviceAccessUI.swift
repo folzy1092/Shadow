@@ -7,7 +7,7 @@ import TelegramCore
 // covers the auth flow and the main UI alike without touching their
 // controllers. A logged-in admin account always passes.
 final class ShadowDeviceAccessGate {
-    private let windowScene: UIWindowScene?
+    private var windowScene: UIWindowScene?
     private let adminLoggedIn: () -> Bool
     private var window: UIWindow?
     private var controller: ShadowDeviceAccessViewController?
@@ -31,6 +31,12 @@ final class ShadowDeviceAccessGate {
     init(windowScene: UIWindowScene?, adminLoggedIn: @escaping () -> Bool) {
         self.windowScene = windowScene
         self.adminLoggedIn = adminLoggedIn
+    }
+
+    func attach(scene: UIWindowScene) {
+        self.windowScene = scene
+        self.window?.windowScene = scene
+        self.check(force: false)
     }
 
     func check(force: Bool) {

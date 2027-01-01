@@ -2024,6 +2024,7 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
 
         self.mainWindow?.updateDeviceMetrics()
         self.window?.makeKeyAndVisible()
+        self.shadowDeviceAccessGate?.attach(scene: scene)
         self.reconcileShadowSnow()
 
         for context in connectionOptions.urlContexts {
