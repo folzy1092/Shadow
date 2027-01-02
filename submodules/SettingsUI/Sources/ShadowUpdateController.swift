@@ -483,6 +483,9 @@ func shadowUpdateController(context: AccountContext) -> ViewController {
         if let problem {
             Logger.shared.log("ShadowUpdate", "Profile preflight blocked update: \(problem)")
             alert = UIAlertController(title: "Проверьте подпись", message: problem, preferredStyle: .alert)
+        } else if !store.hasNotificationServiceProfile {
+            beginUpdate(true)
+            return
         } else if store.usableNotificationServiceProfileURL != nil {
             beginUpdate(false)
             return

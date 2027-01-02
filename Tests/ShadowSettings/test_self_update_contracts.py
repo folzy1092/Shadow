@@ -222,6 +222,13 @@ class NotificationServiceBuildContracts(unittest.TestCase):
         self.assertIn("importNotificationServiceProfile(from: url)", screen)
         self.assertIn('title: "Профиль NotificationService"', screen)
 
+    def test_missing_notification_profile_starts_update_without_a_prompt(self):
+        screen = read("SettingsUI/Sources/ShadowUpdateController.swift")
+        self.assertRegex(screen, r"else if !store\.hasNotificationServiceProfile \{\s+beginUpdate\(true\)\s+return")
+        updater = read("ShadowSelfUpdate/Sources/ShadowSelfUpdater.swift")
+        self.assertIn("if !withoutNotificationService, build <= 38472,", updater)
+        self.assertIn("store.check(includeNotificationService: !withoutNotificationService)", updater)
+
     def test_extension_derives_the_shared_group(self):
         # The store's App Group check must match what the extension opens.
         signing = read("ShadowSelfUpdate/Sources/ShadowNotificationServiceSigning.swift")
