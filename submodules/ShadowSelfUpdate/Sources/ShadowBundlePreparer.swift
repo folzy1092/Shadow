@@ -77,7 +77,7 @@ public enum ShadowBundlePreparer {
 
     // extensionProfiles: folder name in PlugIns ("NotificationService.appex")
     // -> that extension's own .mobileprovision.
-    public static func prepare(app: URL, installed: Installed, profileURL: URL?, extensionProfiles: [String: URL] = [:]) throws -> Summary {
+    public static func prepare(app: URL, installed: Installed, profileURL: URL?, withoutNotificationService: Bool = false, extensionProfiles: [String: URL] = [:]) throws -> Summary {
         guard !installed.bundleId.isEmpty else {
             throw PrepareError.noInstalledBundleId
         }
@@ -103,17 +103,17 @@ public enum ShadowBundlePreparer {
         let legacy = ShadowNotificationServiceSigning.legacyName
         let serviceURL = plugInsURL.appendingPathComponent(service, isDirectory: true)
         let legacyURL = plugInsURL.appendingPathComponent(legacy, isDirectory: true)
-        if fileManager.fileExists(atPath: legacyURL.path) {
+        if !withoutNotificationService, fileManager.fileExists(atPath: legacyURL.path) {
             try fileManager.moveItem(at: legacyURL, to: serviceURL)
         }
-        if extensionProfiles[service] != nil {
+        if !withoutNotificationService, extensionProfiles[service] != nil {
             guard let plist = readPlist(serviceURL.appendingPathComponent("Info.plist"))?.0,
                   plist["CFBundleIdentifier"] as? String == ShadowNotificationServiceSigning.bundleId(forApp: previous),
                   let ext = plist["NSExtension"] as? [String: Any],
                   ext["NSExtensionPointIdentifier"] as? String == "com.apple.usernotifications.service" else {
                 throw PrepareError.incompatibleService
             }
-        } else if installed.plugIns.contains(service) || installed.plugIns.contains(legacy) {
+        } else if !withoutNotificationService, installed.plugIns.contains(service) || installed.plugIns.contains(legacy) {
             throw PrepareError.incompatibleService
         }
         if fileManager.fileExists(atPath: plugInsURL.path) {
@@ -121,7 +121,8 @@ public enum ShadowBundlePreparer {
             for name in names.sorted() where name.hasSuffix(".appex") {
                 let appex = plugInsURL.appendingPathComponent(name, isDirectory: true)
                 let ownProfileURL = extensionProfiles[name]
-                if !installed.plugIns.contains(name) && ownProfileURL == nil {
+                let removeService = withoutNotificationService && (name == service || name == legacy)
+                if removeService || (!installed.plugIns.contains(name) && ownProfileURL == nil) {
                     try fileManager.removeItem(at: appex)
                     removed.append(name)
                     continue

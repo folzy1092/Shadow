@@ -318,7 +318,7 @@ private func shadowAutoUpdatePushText(_ store: ShadowSigningStore) -> String {
         lines.append("Нужен для уведомлений через собственный сервер: без NotificationService iOS показывает только «Новое сообщение». Создайте в Apple Developer App ID \(extensionId) с App Groups (\(group)), профиль Development на него с тем же сертификатом и выберите его здесь. Следующее «Обновить» поставит сборку с NotificationService.")
     } else if let problem = store.notificationServiceProfileProblem() {
         lines.append("✕ " + problem)
-        lines.append("Обновление приостановлено. Выберите подходящий профиль NotificationService.")
+        lines.append("Можно обновить Shadow без расширения или выбрать подходящий профиль NotificationService.")
     } else if let profile = store.notificationServiceProfile {
         lines.append("App ID: \(profile.bundleIdPattern)")
         if let expiration = profile.expirationDate {

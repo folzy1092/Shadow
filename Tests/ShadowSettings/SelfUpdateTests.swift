@@ -193,6 +193,23 @@ struct SelfUpdateTests {
         check(plainSummary.removedPlugIns == ["NotificationService.appex"], "Extension without a profile is dropped when not installed")
         check(!fileManager.fileExists(atPath: plainApp.appendingPathComponent("PlugIns").path), "Its PlugIns goes away")
 
+        for serviceName in [ShadowNotificationServiceSigning.appexName, ShadowNotificationServiceSigning.legacyName] {
+            let app = root.appendingPathComponent("WithoutService/\(serviceName)/Shadow.app")
+            let plugIns = app.appendingPathComponent("PlugIns")
+            let service = plugIns.appendingPathComponent(serviceName)
+            let share = plugIns.appendingPathComponent("Share.appex")
+            try fileManager.createDirectory(at: service, withIntermediateDirectories: true)
+            try fileManager.createDirectory(at: share, withIntermediateDirectories: true)
+            try writePlist(["CFBundleIdentifier": "ph.telegra.Telegraph"], app.appendingPathComponent("Info.plist"))
+            try writePlist(["CFBundleIdentifier": "ph.telegra.Telegraph.Share"], share.appendingPathComponent("Info.plist"))
+            let installed = ShadowBundlePreparer.Installed(bundleId: appId, plugIns: [serviceName, "Share.appex"], hasWatch: false)
+            let summary = try ShadowBundlePreparer.prepare(app: app, installed: installed, profileURL: newProfile, withoutNotificationService: true)
+            check(summary.removedPlugIns == [serviceName], "Explicit update without NotificationService removes \(serviceName)")
+            check(summary.keptPlugIns == ["Share.appex"], "Other installed extensions are kept")
+            check(!fileManager.fileExists(atPath: service.path), "Notification service is absent from the archive")
+            check(readPlist(app.appendingPathComponent("Info.plist"))["CFBundleIdentifier"] as? String == appId, "App retains its installed bundle ID")
+        }
+
         // MARK: Local TLS pack
 
         // key1 ends mid-line and key2 continues it, as in backloop.dev's pack.json.

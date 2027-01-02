@@ -451,7 +451,7 @@ func shadowUpdateController(context: AccountContext) -> ViewController {
         }
     }
 
-    let beginUpdate: (Bool) -> Void = { allowWithoutService in
+    let beginUpdate: (Bool) -> Void = { withoutNotificationService in
         guard let release = availableRelease, let url = release.downloadURL else {
             return
         }
@@ -466,7 +466,7 @@ func shadowUpdateController(context: AccountContext) -> ViewController {
         }, hidePage: {
             ShadowInstallPage.shared.hide()
         })
-        ShadowSelfUpdater.shared.start(ipaURL: url, build: release.build, version: version, allowWithoutService: allowWithoutService, opener: opener, log: { message in
+        ShadowSelfUpdater.shared.start(ipaURL: url, build: release.build, version: version, withoutNotificationService: withoutNotificationService, opener: opener, log: { message in
             Logger.shared.log("ShadowUpdate", message)
         }, keepAwake: keepUpdateAwake)
     }
@@ -483,16 +483,13 @@ func shadowUpdateController(context: AccountContext) -> ViewController {
         if let problem {
             Logger.shared.log("ShadowUpdate", "Profile preflight blocked update: \(problem)")
             alert = UIAlertController(title: "Проверьте подпись", message: problem, preferredStyle: .alert)
-        } else if store.hasNotificationServiceProfile {
+        } else if store.usableNotificationServiceProfileURL != nil {
             beginUpdate(false)
             return
         } else {
-            let installed = ShadowBundlePreparer.Installed.current()
-            let hasService = !installed.plugIns.isDisjoint(with: [ShadowNotificationServiceSigning.appexName, ShadowNotificationServiceSigning.legacyName])
-            alert = UIAlertController(title: "Нет профиля NotificationService", message: "Добавьте отдельный профиль в «Автообновлении». Без него уведомления через свой сервер будут без текста и вложений.", preferredStyle: .alert)
-            if !hasService {
-                alert.addAction(UIAlertAction(title: "Обновить без расширения", style: .default, handler: { _ in beginUpdate(true) }))
-            }
+            let profileProblem = store.notificationServiceProfileProblem() ?? "Профиль NotificationService недоступен."
+            alert = UIAlertController(title: "Обновление без NotificationService", message: "\(profileProblem) После обновления уведомления через свой сервер будут без текста и вложений.", preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: "Обновить без расширения", style: .default, handler: { _ in beginUpdate(true) }))
         }
         alert.addAction(UIAlertAction(title: "Отмена", style: .cancel))
         context.sharedContext.applicationBindings.presentNativeController(alert)

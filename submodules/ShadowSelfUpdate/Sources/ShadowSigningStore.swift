@@ -179,7 +179,7 @@ public final class ShadowSigningStore {
     // Opens the p12 with the saved password and checks that its certificate is
     // in the profile. Slow (PKCS#12 key derivation); call off the main thread.
     // nil = the pair can sign.
-    public func check() -> String? {
+    public func check(includeNotificationService: Bool = true) -> String? {
         guard self.hasCertificate else {
             return "Не выбран сертификат .p12"
         }
@@ -190,7 +190,7 @@ public final class ShadowSigningStore {
         if let error = ShadowZsign.check(provisionPath: self.profileURL.path, p12Path: self.certificateURL.path, password: password) {
             return error
         }
-        guard self.hasNotificationServiceProfile else {
+        guard includeNotificationService, self.hasNotificationServiceProfile else {
             return nil
         }
         if let problem = self.notificationServiceProfileProblem() {
